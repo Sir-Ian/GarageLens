@@ -84,6 +84,12 @@ Create a local environment file:
 cp .env.example .env
 ```
 
+You can also run the setup target:
+
+```bash
+make setup
+```
+
 ## Start Postgres
 
 Start the local Postgres database with pgvector enabled:
@@ -104,7 +110,35 @@ Stop the database:
 docker compose down
 ```
 
-## Current CLI Placeholders
+## Step 1: Download NHTSA Data
+
+Fetch the official public NHTSA source files into `data/raw/nhtsa/`, write download
+metadata to `data/artifacts/download_manifest.jsonl`, and inspect the local files:
+
+```bash
+make setup
+make db-up
+make download-data
+make inspect-data
+```
+
+Equivalent Python commands:
+
+```bash
+python scripts/download_nhtsa_data.py
+python scripts/download_nhtsa_data.py --force
+python scripts/inspect_raw_files.py
+python -m garagelens.cli download-data
+python -m garagelens.cli inspect-data
+```
+
+The downloader streams each source to a temporary `.part` file before renaming it,
+skips existing non-empty files by default, supports `--force`, and records file size,
+SHA256 checksum, timestamp, status, and any error message in the manifest. The inspector
+lists expected files by category, shows ZIP member names without extracting the archives,
+prints the first 40 lines of data dictionaries, and reports missing required files.
+
+## Current CLI Commands
 
 After installing the package, the scaffold supports these commands:
 
@@ -115,9 +149,6 @@ python -m garagelens.cli normalize-data
 python -m garagelens.cli retrieve
 python -m garagelens.cli eval
 ```
-
-The commands are intentionally conservative right now. They describe planned behavior and
-fail clearly where a real implementation has not been added.
 
 Equivalent Make targets are also available:
 
@@ -142,7 +173,6 @@ make db-down
 ## Roadmap
 
 - Initialize Alembic migrations and create the first normalized tables.
-- Implement NHTSA source downloaders with checksums and raw download manifests.
 - Add parsers for complaints, recalls, and manufacturer communications.
 - Create document builders with citation-ready metadata.
 - Add local embedding adapters and pgvector storage.

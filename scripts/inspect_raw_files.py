@@ -1,20 +1,21 @@
-"""Inspect raw GarageLens data files."""
+"""Inspect downloaded NHTSA raw files without extracting ZIP contents."""
 
-from garagelens.config import get_settings
-from garagelens.data.extract import describe_raw_files
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT / "src"))
+
+from garagelens.data.download import format_inspection_report, inspect_nhtsa_raw_files  # noqa: E402
 
 
 def main() -> int:
-    """Print local raw data files."""
+    """Print a grouped raw-file inspection report."""
 
-    settings = get_settings()
-    raw_files = describe_raw_files(settings.data_dir)
-    if not raw_files:
-        print(f"No raw data files found under {settings.raw_data_dir}.")
-        return 0
-
-    for raw_file in raw_files:
-        print(raw_file)
+    inspections = inspect_nhtsa_raw_files(project_root=REPO_ROOT)
+    print(format_inspection_report(inspections))
     return 0
 
 

@@ -1,9 +1,11 @@
-.PHONY: help install lint format test db-up db-down download-data inspect-data normalize-data retrieve eval
+.PHONY: help setup install lint format test db-up db-down download-data inspect-data normalize-data retrieve eval
 
 PYTHON ?= python3
 
 help:
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "%-18s %s\n", $$1, $$2}'
+
+setup: install ## Install the local development environment.
 
 install: ## Install the package with development dependencies.
 	$(PYTHON) -m pip install -e ".[dev]"
@@ -23,7 +25,7 @@ db-up: ## Start local Postgres with pgvector.
 db-down: ## Stop local Postgres.
 	docker compose down
 
-download-data: ## Show planned NHTSA data downloads.
+download-data: ## Download official public NHTSA source data.
 	PYTHONPATH=src $(PYTHON) -m garagelens.cli download-data
 
 inspect-data: ## Inspect local raw data files.

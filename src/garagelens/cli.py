@@ -4,38 +4,25 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Sequence
+from pathlib import Path
 
-from garagelens.config import get_settings
-from garagelens.data.download import planned_downloads
-from garagelens.data.extract import describe_raw_files
+from garagelens.data.download import (
+    download_public_nhtsa_data,
+    format_download_summary,
+    format_inspection_report,
+    inspect_nhtsa_raw_files,
+)
 
 
-def _cmd_download_data(_args: argparse.Namespace) -> int:
-    print("Planned public NHTSA downloads:")
-    for source in planned_downloads():
-        print(f"- {source.source_type.value}: {source.filename} ({source.description})")
-    print()
-    print(
-        "Downloader implementation is intentionally not enabled yet. "
-        "Next step: verify public file URLs, checksums, and raw_downloads persistence."
-    )
-    return 0
+def _cmd_download_data(args: argparse.Namespace) -> int:
+    summary = download_public_nhtsa_data(project_root=Path("."), force=args.force)
+    print(format_download_summary(summary))
+    return 0 if summary.ok else 1
 
 
 def _cmd_inspect_data(_args: argparse.Namespace) -> int:
-    settings = get_settings()
-    raw_files = describe_raw_files(settings.data_dir)
-
-    if not raw_files:
-        print(f"No raw data files found under {settings.raw_data_dir}.")
-        print(
-            "Run download-data after the downloader is implemented, or place files there manually."
-        )
-        return 0
-
-    print("Raw data files:")
-    for raw_file in raw_files:
-        print(f"- {raw_file}")
+    inspections = inspect_nhtsa_raw_files(project_root=Path("."))
+    print(format_inspection_report(inspections))
     return 0
 
 
@@ -75,9 +62,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
+    download_parser = subparsers.add_parser("download-data")
+    download_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Re-download files even when a non-empty local file already exists.",
+    )
+    download_parser.set_defaults(handler=_cmd_download_data)
+
+    inspect_parser = subparsers.add_parser("inspect-data")
+    inspect_parser.set_defaults(handler=_cmd_inspect_data)
+
     commands = {
-        "download-data": _cmd_download_data,
-        "inspect-data": _cmd_inspect_data,
         "normalize-data": _cmd_normalize_data,
         "retrieve": _cmd_retrieve,
         "eval": _cmd_eval,
