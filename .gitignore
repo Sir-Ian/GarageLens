@@ -1,0 +1,32 @@
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Local configuration
+.env
+
+# Downloaded and generated data
+data/raw/**/*
+data/processed/**/*
+data/artifacts/**/*
+!data/raw/**/
+!data/processed/
+!data/artifacts/
+!data/**/.gitkeep

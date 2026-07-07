@@ -1,0 +1,39 @@
+.PHONY: help install lint format test db-up db-down download-data inspect-data normalize-data retrieve eval
+
+PYTHON ?= python3
+
+help:
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "%-18s %s\n", $$1, $$2}'
+
+install: ## Install the package with development dependencies.
+	$(PYTHON) -m pip install -e ".[dev]"
+
+lint: ## Run Ruff lint checks.
+	$(PYTHON) -m ruff check .
+
+format: ## Format code with Ruff.
+	$(PYTHON) -m ruff format .
+
+test: ## Run the test suite.
+	$(PYTHON) -m pytest
+
+db-up: ## Start local Postgres with pgvector.
+	docker compose up -d postgres
+
+db-down: ## Stop local Postgres.
+	docker compose down
+
+download-data: ## Show planned NHTSA data downloads.
+	PYTHONPATH=src $(PYTHON) -m garagelens.cli download-data
+
+inspect-data: ## Inspect local raw data files.
+	PYTHONPATH=src $(PYTHON) -m garagelens.cli inspect-data
+
+normalize-data: ## Run the placeholder normalization command.
+	PYTHONPATH=src $(PYTHON) -m garagelens.cli normalize-data
+
+retrieve: ## Run the placeholder retrieval command.
+	PYTHONPATH=src $(PYTHON) -m garagelens.cli retrieve
+
+eval: ## Run the placeholder evaluation command.
+	PYTHONPATH=src $(PYTHON) -m garagelens.cli eval
