@@ -34,7 +34,8 @@ Planned local components:
 
 - Postgres with pgvector for structured records and embedding storage
 - Python ingestion, normalization, and document-building pipelines
-- Local embedding and generation adapters, such as SentenceTransformers or Ollama
+- Local embeddings with SentenceTransformers/BGE
+- Local generation through LM Studio's OpenAI-compatible server
 - Reproducible retrieval and answer evaluation harnesses
 
 ## Data Sources
@@ -60,14 +61,16 @@ The project is organized as a staged RAG pipeline:
 7. Evaluate retrieval quality, grounding, and answer usefulness.
 
 See [docs/architecture.md](docs/architecture.md), [docs/rag_plan.md](docs/rag_plan.md),
-and [docs/eval_plan.md](docs/eval_plan.md).
+[docs/database.md](docs/database.md), [docs/local_models.md](docs/local_models.md), and
+[docs/eval_plan.md](docs/eval_plan.md).
 
 ## Setup
 
 Requirements:
 
 - Python 3.11+
-- Docker and Docker Compose
+- Docker Desktop and Docker Compose for the preferred Postgres path
+- Or a local Homebrew Postgres install with pgvector enabled
 
 Create a virtual environment and install the project:
 
@@ -92,10 +95,11 @@ make setup
 
 ## Start Postgres
 
-Start the local Postgres database with pgvector enabled:
+Preferred path: start the local Postgres database with pgvector enabled:
 
 ```bash
-docker compose up -d postgres
+make db-up
+make db-check
 ```
 
 The default connection string is:
@@ -107,7 +111,16 @@ postgresql+psycopg://garagelens:garagelens@localhost:5432/garagelens
 Stop the database:
 
 ```bash
-docker compose down
+make db-down
+```
+
+If Docker is not installed, `make db-check` explains the fallback path: run Postgres
+locally, install pgvector, and set `DATABASE_URL` in `.env`.
+
+Apply migrations after Postgres is reachable:
+
+```bash
+PYTHONPATH=src python3 -m alembic upgrade head
 ```
 
 ## Step 1: Download NHTSA Data
@@ -117,9 +130,9 @@ metadata to `data/artifacts/download_manifest.jsonl`, and inspect the local file
 
 ```bash
 make setup
-make db-up
 make download-data
 make inspect-data
+make profile-data
 ```
 
 Equivalent Python commands:
@@ -128,8 +141,10 @@ Equivalent Python commands:
 python scripts/download_nhtsa_data.py
 python scripts/download_nhtsa_data.py --force
 python scripts/inspect_raw_files.py
+python scripts/profile_raw_data.py
 python -m garagelens.cli download-data
 python -m garagelens.cli inspect-data
+python -m garagelens.cli profile-data
 ```
 
 The downloader streams each source to a temporary `.part` file before renaming it,
@@ -138,6 +153,35 @@ SHA256 checksum, timestamp, status, and any error message in the manifest. The i
 lists expected files by category, shows ZIP member names without extracting the archives,
 prints the first 40 lines of data dictionaries, and reports missing required files.
 
+The profiler streams ZIP members without extracting them, detects tab/comma delimiters,
+captures row counts, headers, samples, field-count ranges, warnings, and writes:
+
+```text
+data/artifacts/raw_profile.json
+```
+
+## Step 2: Local RAG Foundation
+
+Check database readiness:
+
+```bash
+make db-check
+python scripts/check_db.py
+PYTHONPATH=src python3 -m garagelens.cli db-check
+```
+
+Check local model configuration:
+
+```bash
+make llm-check
+make embedding-info
+PYTHONPATH=src python3 -m garagelens.cli embedding-info --load
+```
+
+`llm-check` uses LM Studio's local OpenAI-compatible `/models` endpoint. It does not
+generate answers. `embedding-info` does not load or download the BGE model unless
+`--load` is provided.
+
 ## Current CLI Commands
 
 After installing the package, the scaffold supports these commands:
@@ -145,6 +189,10 @@ After installing the package, the scaffold supports these commands:
 ```bash
 python -m garagelens.cli download-data
 python -m garagelens.cli inspect-data
+python -m garagelens.cli profile-data
+python -m garagelens.cli db-check
+python -m garagelens.cli llm-check
+python -m garagelens.cli embedding-info
 python -m garagelens.cli normalize-data
 python -m garagelens.cli retrieve
 python -m garagelens.cli eval
@@ -155,6 +203,10 @@ Equivalent Make targets are also available:
 ```bash
 make download-data
 make inspect-data
+make profile-data
+make db-check
+make llm-check
+make embedding-info
 make normalize-data
 make retrieve
 make eval
@@ -167,12 +219,13 @@ make test
 make lint
 make format
 make db-up
+make db-check
 make db-down
 ```
 
 ## Roadmap
 
-- Initialize Alembic migrations and create the first normalized tables.
+- Normalize and load limited complaints, recalls, and manufacturer communications.
 - Add parsers for complaints, recalls, and manufacturer communications.
 - Create document builders with citation-ready metadata.
 - Add local embedding adapters and pgvector storage.

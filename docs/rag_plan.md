@@ -1,37 +1,79 @@
 # RAG Plan
 
-GarageLens should demonstrate retrieval-augmented generation as an engineered system, not
-as a single prompt around loose text files.
+GarageLens should demonstrate retrieval-augmented generation as an engineered local
+system, not as one prompt wrapped around loose text files.
+
+## Pipeline
+
+```text
+NHTSA raw files
+  ↓
+Raw profile
+  ↓
+Normalize complaints/recalls/communications
+  ↓
+Unified rag_documents
+  ↓
+Local BGE embeddings
+  ↓
+Postgres pgvector retrieval
+  ↓
+Metadata filters + vector search
+  ↓
+LM Studio/Gemma answer generation
+  ↓
+Evidence-backed buyer summary
+  ↓
+Eval harness
+```
+
+Key design principle:
+
+```text
+RAG quality should come from document shaping, metadata, retrieval, source weighting, and evals. The LLM should not be asked to compensate for bad retrieval.
+```
+
+## Current Foundation
+
+Step 2 adds:
+
+- streaming raw-file profiling into `data/artifacts/raw_profile.json`
+- local Postgres/pgvector readiness checks
+- Alembic schema foundation for normalized records, documents, embeddings, retrieval logs,
+  answer logs, and eval logs
+- LM Studio configuration and readiness checks
+- SentenceTransformers/BGE embedding configuration without a full embedding job
 
 ## Document Construction
 
 Each normalized source record should become one or more `rag_documents` with:
 
-- Stable document ID
-- Source type: complaint, recall, or manufacturer communication
-- Source record ID
-- Model year, make, model, and optional trim metadata
-- Component tags from source fields
-- Event, report, or publication dates where available
-- Citation text suitable for answer grounding
-- Clean body text optimized for retrieval
+- source type: complaint, recall, or manufacturer communication
+- source record ID, such as complaint ODI number, recall campaign number, or TSB/document ID
+- model year, make, model, and component metadata
+- event, report, received, or publication dates where available
+- risk flags extracted from source fields
+- citation-ready metadata
+- body and `search_text` optimized for retrieval
+
+The unified document layer is the main contract between ingestion and retrieval.
 
 ## Retrieval Strategy
 
 Start with a simple local embedding search over pgvector, then add filtering and logging:
 
-- Vehicle filters: make, model, model year
-- Evidence filters: complaints, recalls, manufacturer communications
-- Component filters: powertrain, electrical, brakes, airbags, steering, visibility
-- Date filters where useful
-- Top-k retrieval with persisted scores and ranks
+- vehicle filters: make, model, model year
+- evidence filters: complaints, recalls, manufacturer communications
+- component filters: powertrain, electrical, brakes, airbags, steering, visibility
+- date filters where useful
+- top-k retrieval with persisted scores and ranks
 
 Later improvements can include:
 
-- Hybrid lexical plus vector retrieval
-- Query rewriting for make/model/component extraction
-- Reranking with a local cross-encoder
-- Per-source retrieval budgets so recalls do not get drowned out by complaints
+- hybrid lexical plus vector retrieval
+- query rewriting for make/model/component extraction
+- reranking with a local cross-encoder
+- per-source retrieval budgets so recalls do not get drowned out by complaints
 
 ## Answer Grounding
 
@@ -44,14 +86,14 @@ Answers should distinguish evidence types:
 The system should avoid unsupported claims. If evidence is thin, the answer should say so
 and show what was searched.
 
-## Local Model Extension Points
+## Eval Direction
 
-Embedding providers should be adapter-based so the project can support local options such
-as:
+Eval cases should exercise realistic buyer and owner questions:
 
-- SentenceTransformers
-- Ollama embeddings
-- Other local embedding servers
+- one-vehicle buyer summaries
+- issue-specific complaint clustering
+- recall and communication lookup
+- compare-and-contrast questions across similar vehicles
 
-Generation should follow the same pattern. No hosted LLM provider is part of the initial
-design.
+Retrieval evals should verify that the right source types and documents are found before
+answer generation is judged.

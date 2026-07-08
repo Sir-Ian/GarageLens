@@ -12,6 +12,14 @@ from garagelens.data.download import (
     format_inspection_report,
     inspect_nhtsa_raw_files,
 )
+from garagelens.data.profile import (
+    DEFAULT_PROFILE_PATH,
+    format_profile_summary,
+    profile_raw_nhtsa_data,
+)
+from garagelens.db.check import format_database_check, run_database_check
+from garagelens.embeddings.local import format_embedding_info, inspect_embedding_configuration
+from garagelens.llm.lmstudio import check_lmstudio, format_lmstudio_health
 
 
 def _cmd_download_data(args: argparse.Namespace) -> int:
@@ -24,6 +32,30 @@ def _cmd_inspect_data(_args: argparse.Namespace) -> int:
     inspections = inspect_nhtsa_raw_files(project_root=Path("."))
     print(format_inspection_report(inspections))
     return 0
+
+
+def _cmd_profile_data(_args: argparse.Namespace) -> int:
+    artifact = profile_raw_nhtsa_data(project_root=Path("."), artifact_path=DEFAULT_PROFILE_PATH)
+    print(format_profile_summary(artifact, artifact_path=DEFAULT_PROFILE_PATH))
+    return 0
+
+
+def _cmd_db_check(_args: argparse.Namespace) -> int:
+    result = run_database_check()
+    print(format_database_check(result))
+    return 0 if result.ok else 1
+
+
+def _cmd_llm_check(_args: argparse.Namespace) -> int:
+    health = check_lmstudio()
+    print(format_lmstudio_health(health))
+    return 0 if health.ok else 1
+
+
+def _cmd_embedding_info(args: argparse.Namespace) -> int:
+    info = inspect_embedding_configuration(load_model=args.load)
+    print(format_embedding_info(info))
+    return 0 if info.ok else 1
 
 
 def _not_implemented(command_name: str, next_step: str) -> int:
@@ -72,6 +104,23 @@ def build_parser() -> argparse.ArgumentParser:
 
     inspect_parser = subparsers.add_parser("inspect-data")
     inspect_parser.set_defaults(handler=_cmd_inspect_data)
+
+    profile_parser = subparsers.add_parser("profile-data")
+    profile_parser.set_defaults(handler=_cmd_profile_data)
+
+    db_check_parser = subparsers.add_parser("db-check")
+    db_check_parser.set_defaults(handler=_cmd_db_check)
+
+    llm_check_parser = subparsers.add_parser("llm-check")
+    llm_check_parser.set_defaults(handler=_cmd_llm_check)
+
+    embedding_info_parser = subparsers.add_parser("embedding-info")
+    embedding_info_parser.add_argument(
+        "--load",
+        action="store_true",
+        help="Actually load the local embedding model. This may download it if absent.",
+    )
+    embedding_info_parser.set_defaults(handler=_cmd_embedding_info)
 
     commands = {
         "normalize-data": _cmd_normalize_data,

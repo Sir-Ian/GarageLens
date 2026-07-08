@@ -1,4 +1,4 @@
-.PHONY: help setup install lint format test db-up db-down download-data inspect-data normalize-data retrieve eval
+.PHONY: help setup install lint format test db-up db-down db-check download-data inspect-data profile-data llm-check embedding-info normalize-data retrieve eval
 
 PYTHON ?= python3
 
@@ -25,11 +25,23 @@ db-up: ## Start local Postgres with pgvector.
 db-down: ## Stop local Postgres.
 	docker compose down
 
+db-check: ## Check configured Postgres and pgvector readiness.
+	PYTHONPATH=src $(PYTHON) -m garagelens.cli db-check
+
 download-data: ## Download official public NHTSA source data.
 	PYTHONPATH=src $(PYTHON) -m garagelens.cli download-data
 
 inspect-data: ## Inspect local raw data files.
 	PYTHONPATH=src $(PYTHON) -m garagelens.cli inspect-data
+
+profile-data: ## Profile downloaded raw NHTSA files and write a JSON artifact.
+	PYTHONPATH=src $(PYTHON) -m garagelens.cli profile-data
+
+llm-check: ## Check LM Studio local API readiness.
+	PYTHONPATH=src $(PYTHON) -m garagelens.cli llm-check
+
+embedding-info: ## Print local embedding configuration without loading by default.
+	PYTHONPATH=src $(PYTHON) -m garagelens.cli embedding-info
 
 normalize-data: ## Run the placeholder normalization command.
 	PYTHONPATH=src $(PYTHON) -m garagelens.cli normalize-data

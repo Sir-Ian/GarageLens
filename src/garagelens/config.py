@@ -3,7 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -24,6 +24,12 @@ class Settings(BaseSettings):
     postgres_port: int = 5432
     database_url: str = "postgresql+psycopg://garagelens:garagelens@localhost:5432/garagelens"
     data_dir: Path = Path("./data")
+    lmstudio_base_url: str = "http://localhost:1234/v1"
+    lmstudio_model: str = "google/gemma-4-31b-qat"
+    lmstudio_api_key: str = "lm-studio"
+    embedding_provider: str = "sentence_transformers"
+    embedding_model: str = "BAAI/bge-base-en-v1.5"
+    embedding_dim: int = 768
 
     @field_validator("data_dir", mode="before")
     @classmethod
@@ -31,6 +37,36 @@ class Settings(BaseSettings):
         """Expand user paths while preserving relative project-local defaults."""
 
         return Path(value).expanduser()
+
+    @field_validator("lmstudio_base_url", mode="before")
+    @classmethod
+    def normalize_lmstudio_base_url(cls, value: str) -> str:
+        """Normalize the LM Studio base URL without hardcoding any host."""
+
+        return str(value).rstrip("/")
+
+    @field_validator("embedding_provider", mode="before")
+    @classmethod
+    def normalize_embedding_provider(cls, value: str) -> str:
+        """Normalize embedding provider names from environment variables."""
+
+        return str(value).strip().lower()
+
+    @model_validator(mode="after")
+    def validate_known_embedding_dimensions(self) -> "Settings":
+        """Guard known BGE model/dimension pairs so pgvector schema stays explicit."""
+
+        expected_dims = {
+            "BAAI/bge-base-en-v1.5": 768,
+            "BAAI/bge-small-en-v1.5": 384,
+        }
+        expected_dim = expected_dims.get(self.embedding_model)
+        if expected_dim is not None and self.embedding_dim != expected_dim:
+            raise ValueError(
+                f"{self.embedding_model} uses embedding dimension {expected_dim}; "
+                f"got EMBEDDING_DIM={self.embedding_dim}."
+            )
+        return self
 
     @property
     def raw_data_dir(self) -> Path:

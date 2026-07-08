@@ -1,16 +1,24 @@
-# Migrations Placeholder
+# Migration Notes
 
-Alembic is included as a project dependency, but the first migration has not been created
-yet. The next database task should initialize Alembic and add migrations for:
+Alembic is initialized at the repository root. The initial local RAG foundation schema is
+defined in:
 
-1. `raw_downloads`
-2. `vehicles`
-3. `complaints`
-4. `recalls`
-5. `manufacturer_communications`
-6. `rag_documents`
-7. `document_embeddings`
-8. run logging and eval tables
+```text
+alembic/versions/20260707_0001_local_rag_foundation.py
+```
 
-The Postgres container already enables the `vector` extension through
-`docker/postgres/init/001-enable-vector.sql`.
+The Postgres container still enables the `vector` extension through
+`docker/postgres/init/001-enable-vector.sql`, and the migration also runs
+`CREATE EXTENSION IF NOT EXISTS vector` for local Postgres installs.
+
+Run the database readiness check first:
+
+```bash
+make db-check
+```
+
+Then apply migrations when Postgres is reachable:
+
+```bash
+PYTHONPATH=src alembic upgrade head
+```
