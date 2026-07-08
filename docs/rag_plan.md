@@ -56,6 +56,18 @@ Step 3 adds:
 
 Embeddings and generation remain out of scope for Step 3.
 
+Step 4 adds:
+
+- LM Studio OpenAI-compatible embeddings as the default provider
+- `embedding-check` to verify the live vector dimension before writing data
+- bounded `embed-documents` jobs over persisted `rag_documents`
+- embedding coverage counts by model, vehicle, and source type
+- pgvector cosine-distance retrieval with metadata filters
+- persisted `retrieval_runs` and `retrieval_results`
+
+Generation remains out of scope for Step 4. Retrieval quality should be inspected before
+Gemma is asked to write an answer.
+
 ## Document Construction
 
 Each normalized source record should become one or more `rag_documents` with:
@@ -91,6 +103,11 @@ Start with a simple local embedding search over pgvector, then add filtering and
 - component filters: powertrain, electrical, brakes, airbags, steering, visibility
 - date filters where useful
 - top-k retrieval with persisted scores and ranks
+
+Current Step 4 retrieval embeds the query through LM Studio using
+`text-embedding-nomic-embed-text-v1.5`, searches `document_embeddings.embedding` with
+pgvector cosine distance, joins to `rag_documents`, applies metadata filters, and records
+the run/result rows. It prints ranked evidence rows instead of generating an LLM answer.
 
 Later improvements can include:
 

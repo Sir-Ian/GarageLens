@@ -55,14 +55,23 @@ def test_embedding_info_does_not_load_model_by_default():
 
     assert info.ok is True
     assert info.loaded is False
-    assert "BAAI/bge-base-en-v1.5" in report
+    assert "text-embedding-nomic-embed-text-v1.5" in report
     assert "model_loaded: no" in report
 
 
-def test_embedding_config_knows_bge_dimensions():
+def test_embedding_config_knows_lmstudio_and_bge_dimensions():
     config = EmbeddingConfig(
-        provider="sentence_transformers", model="BAAI/bge-base-en-v1.5", dimension=768
+        provider="lmstudio",
+        model="text-embedding-nomic-embed-text-v1.5",
+        dimension=768,
+    )
+    bge_config = EmbeddingConfig(
+        provider="sentence_transformers",
+        model="BAAI/bge-base-en-v1.5",
+        dimension=768,
     )
 
     assert config.expected_dimension == 768
     assert config.dimension_matches_known_model is True
+    assert bge_config.expected_dimension == 768
+    assert bge_config.dimension_matches_known_model is True

@@ -1,4 +1,4 @@
-.PHONY: help setup install lint format test db-up db-down db-check download-data inspect-data profile-data llm-check embedding-info normalize-data load-subset db-counts retrieve eval
+.PHONY: help setup install lint format test db-up db-down db-check download-data inspect-data profile-data llm-check embedding-info embedding-check normalize-data load-subset db-counts embed-documents embedding-counts retrieve eval
 
 PYTHON ?= python3
 
@@ -43,6 +43,9 @@ llm-check: ## Check LM Studio local API readiness.
 embedding-info: ## Print local embedding configuration without loading by default.
 	PYTHONPATH=src $(PYTHON) -m garagelens.cli embedding-info
 
+embedding-check: ## Check local LM Studio embedding endpoint and vector dimension.
+	PYTHONPATH=src $(PYTHON) -m garagelens.cli embedding-check
+
 normalize-data: ## Normalize the default local NHTSA subset into JSONL artifacts.
 	PYTHONPATH=src $(PYTHON) -m garagelens.cli normalize-data
 
@@ -52,8 +55,14 @@ load-subset: ## Load normalized subset artifacts into local Postgres.
 db-counts: ## Count normalized source tables and unified RAG documents.
 	PYTHONPATH=src $(PYTHON) -m garagelens.cli db-counts
 
-retrieve: ## Run the placeholder retrieval command.
-	PYTHONPATH=src $(PYTHON) -m garagelens.cli retrieve
+embed-documents: ## Embed a safe default batch of RAG documents.
+	PYTHONPATH=src $(PYTHON) -m garagelens.cli embed-documents
+
+embedding-counts: ## Count embedding coverage by model, vehicle, and source type.
+	PYTHONPATH=src $(PYTHON) -m garagelens.cli embedding-counts
+
+retrieve: ## Retrieve evidence for the default Bronco Sport sample query.
+	PYTHONPATH=src $(PYTHON) -m garagelens.cli retrieve --make FORD --model "BRONCO SPORT" --model-year 2021 --query "engine stalling and loss of power" --top-k 10
 
 eval: ## Run the placeholder evaluation command.
 	PYTHONPATH=src $(PYTHON) -m garagelens.cli eval

@@ -125,6 +125,51 @@ Practical stable keys:
 Complaint ODI numbers can repeat for multiple components, so the loader does not treat
 ODI number alone as unique.
 
+## Step 4: Local Embeddings and Retrieval
+
+Step 4 stores one local vector per embedded `rag_documents` row in
+`document_embeddings`. The current vector column is `vector(768)` and is intended for:
+
+```text
+text-embedding-nomic-embed-text-v1.5
+```
+
+Check the live embedding model before writing vectors:
+
+```bash
+make embedding-check
+```
+
+Embed a bounded subset:
+
+```bash
+PYTHONPATH=src python3 -m garagelens.cli embed-documents \
+  --make FORD \
+  --model "BRONCO SPORT" \
+  --model-year 2021 \
+  --limit 300
+```
+
+Inspect coverage:
+
+```bash
+make embedding-counts
+```
+
+Retrieval uses pgvector cosine distance:
+
+```sql
+document_embeddings.embedding <=> CAST(:query_vector AS vector)
+```
+
+The retrieval command embeds the query locally, joins `document_embeddings` to
+`rag_documents`, applies filters for vehicle, component, and source type, and writes:
+
+- one `retrieval_runs` row per query
+- one `retrieval_results` row per returned document
+
+Answer generation is intentionally deferred until retrieval quality can be inspected.
+
 ## Why Postgres + pgvector
 
 GarageLens is a local-first RAG portfolio project. Postgres keeps normalized records,

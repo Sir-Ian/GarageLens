@@ -33,6 +33,18 @@ class Vector768(UserDefinedType[Any]):
 
         return "vector(768)"
 
+    def bind_processor(self, _dialect: Any) -> Any:
+        """Convert Python vector sequences into pgvector literal strings."""
+
+        def process(value: Any) -> str | None:
+            if value is None:
+                return None
+            if isinstance(value, str):
+                return value
+            return "[" + ",".join(str(float(item)) for item in value) + "]"
+
+        return process
+
 
 class Base(DeclarativeBase):
     """Base class for SQLAlchemy models."""

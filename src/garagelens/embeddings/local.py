@@ -1,4 +1,4 @@
-"""Local SentenceTransformers embedding provider."""
+"""Local embedding provider selection and optional SentenceTransformers support."""
 
 from __future__ import annotations
 
@@ -7,7 +7,11 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from garagelens.config import Settings, get_settings
-from garagelens.embeddings.schemas import DEFAULT_EMBEDDING_PROVIDER, EmbeddingConfig
+from garagelens.embeddings.schemas import (
+    DEFAULT_EMBEDDING_PROVIDER,
+    SENTENCE_TRANSFORMERS_PROVIDER,
+    EmbeddingConfig,
+)
 
 
 class EmbeddingProvider(Protocol):
@@ -70,12 +74,16 @@ class EmbeddingInfo:
 
 
 def make_embedding_provider(settings: Settings | None = None) -> EmbeddingProvider:
-    """Create the configured local embedding provider without loading the model."""
+    """Create the configured local embedding provider without loading heavy resources."""
 
     config = EmbeddingConfig.from_settings(settings or get_settings())
-    if config.provider != DEFAULT_EMBEDDING_PROVIDER:
-        raise ValueError(f"Unsupported embedding provider: {config.provider}")
-    return SentenceTransformerEmbeddingProvider(config=config)
+    if config.provider == DEFAULT_EMBEDDING_PROVIDER:
+        from garagelens.embeddings.lmstudio import LMStudioEmbeddingProvider
+
+        return LMStudioEmbeddingProvider(config=config)
+    if config.provider == SENTENCE_TRANSFORMERS_PROVIDER:
+        return SentenceTransformerEmbeddingProvider(config=config)
+    raise ValueError(f"Unsupported embedding provider: {config.provider}")
 
 
 def inspect_embedding_configuration(
@@ -106,6 +114,8 @@ def format_embedding_info(info: EmbeddingInfo) -> str:
         f"model: {info.config.model}",
         f"dimension: {info.config.dimension}",
     ]
+    if info.config.base_url and info.config.provider == DEFAULT_EMBEDDING_PROVIDER:
+        lines.append(f"base_url: {info.config.base_url}")
     if info.config.expected_dimension is not None:
         lines.append(f"known_model_dimension: {info.config.expected_dimension}")
     if not info.loaded:

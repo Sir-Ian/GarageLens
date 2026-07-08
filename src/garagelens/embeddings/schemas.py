@@ -6,11 +6,14 @@ from dataclasses import dataclass
 
 from garagelens.config import Settings
 
-DEFAULT_EMBEDDING_PROVIDER = "sentence_transformers"
-DEFAULT_EMBEDDING_MODEL = "BAAI/bge-base-en-v1.5"
+DEFAULT_EMBEDDING_PROVIDER = "lmstudio"
+DEFAULT_EMBEDDING_MODEL = "text-embedding-nomic-embed-text-v1.5"
 DEFAULT_EMBEDDING_DIM = 768
+SENTENCE_TRANSFORMERS_PROVIDER = "sentence_transformers"
+DEFAULT_SENTENCE_TRANSFORMERS_MODEL = "BAAI/bge-base-en-v1.5"
 KNOWN_EMBEDDING_DIMS = {
     DEFAULT_EMBEDDING_MODEL: DEFAULT_EMBEDDING_DIM,
+    DEFAULT_SENTENCE_TRANSFORMERS_MODEL: DEFAULT_EMBEDDING_DIM,
     "BAAI/bge-small-en-v1.5": 384,
 }
 
@@ -22,6 +25,8 @@ class EmbeddingConfig:
     provider: str
     model: str
     dimension: int
+    base_url: str | None = None
+    api_key: str | None = None
 
     @property
     def expected_dimension(self) -> int | None:
@@ -44,4 +49,6 @@ class EmbeddingConfig:
             provider=settings.embedding_provider,
             model=settings.embedding_model,
             dimension=settings.embedding_dim,
+            base_url=settings.lmstudio_base_url,
+            api_key=settings.lmstudio_api_key,
         )

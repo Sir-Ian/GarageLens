@@ -258,6 +258,69 @@ Known issues for this stage:
 - embeddings are not implemented yet because the local PyTorch architecture issue is
   handled in the next step
 
+## Step 4: Local Embeddings and Retrieval
+
+Step 4 embeds persisted `rag_documents` with LM Studio's local OpenAI-compatible
+embeddings endpoint, stores vectors in Postgres/pgvector, and retrieves evidence before
+any answer generation is added.
+
+Default embedding configuration:
+
+```env
+EMBEDDING_PROVIDER=lmstudio
+EMBEDDING_MODEL=text-embedding-nomic-embed-text-v1.5
+EMBEDDING_DIM=768
+```
+
+SentenceTransformers/BGE remains an optional fallback, but it is not the default for this
+step. On this local Apple Silicon setup, SentenceTransformers/PyTorch failed because
+`torch` was installed with x86_64 binaries. LM Studio embeddings avoid that issue while
+keeping the stack fully local.
+
+Check the live embedding endpoint and returned dimension:
+
+```bash
+make embedding-check
+PYTHONPATH=src python3 -m garagelens.cli embedding-check
+```
+
+Embed a bounded vehicle subset:
+
+```bash
+PYTHONPATH=src python3 -m garagelens.cli embed-documents \
+  --make FORD \
+  --model "BRONCO SPORT" \
+  --model-year 2021 \
+  --limit 300
+```
+
+Without filters, `embed-documents` defaults to a safe 500-document limit. It skips
+documents that already have an embedding for the configured model unless `--force` is
+provided.
+
+Inspect coverage:
+
+```bash
+make embedding-counts
+PYTHONPATH=src python3 -m garagelens.cli embedding-counts
+```
+
+Retrieve evidence without generating an answer:
+
+```bash
+PYTHONPATH=src python3 -m garagelens.cli retrieve \
+  --make FORD \
+  --model "BRONCO SPORT" \
+  --model-year 2021 \
+  --query "engine stalling and loss of power" \
+  --top-k 10
+```
+
+Retrieval embeds the query with the same local model, searches `document_embeddings`
+joined to `rag_documents` using pgvector cosine distance, applies metadata filters, and
+persists `retrieval_runs` and `retrieval_results`. The point is to inspect retrieval
+quality before asking a local LLM to summarize.
+
 ## Current CLI Commands
 
 After installing the package, the scaffold supports these commands:
@@ -269,9 +332,12 @@ python -m garagelens.cli profile-data
 python -m garagelens.cli db-check
 python -m garagelens.cli llm-check
 python -m garagelens.cli embedding-info
+python -m garagelens.cli embedding-check
 python -m garagelens.cli normalize-data
 python -m garagelens.cli load-subset
 python -m garagelens.cli db-counts
+python -m garagelens.cli embed-documents
+python -m garagelens.cli embedding-counts
 python -m garagelens.cli retrieve
 python -m garagelens.cli eval
 ```
@@ -285,9 +351,12 @@ make profile-data
 make db-check
 make llm-check
 make embedding-info
+make embedding-check
 make normalize-data
 make load-subset
 make db-counts
+make embed-documents
+make embedding-counts
 make retrieve
 make eval
 ```
@@ -305,9 +374,7 @@ make db-down
 
 ## Roadmap
 
-- Harden normalization on larger local subsets.
-- Add local embedding adapters and pgvector storage.
-- Implement retrieval runs and result logging.
+- Add evidence-backed answer generation from retrieved documents.
 - Add answer generation using a local model provider.
 - Build an evaluation set for retrieval, grounding, and answer quality.
 - Optionally add a FastAPI backend and lightweight local UI.

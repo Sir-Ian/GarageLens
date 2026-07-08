@@ -29,28 +29,27 @@ stack trace. It does not generate answers.
 
 ## Local Embeddings
 
-Embeddings use SentenceTransformers locally, not LM Studio.
+Embeddings use LM Studio's OpenAI-compatible local embeddings endpoint by default.
 
 Default configuration:
 
 ```env
-EMBEDDING_PROVIDER=sentence_transformers
-EMBEDDING_MODEL=BAAI/bge-base-en-v1.5
+EMBEDDING_PROVIDER=lmstudio
+EMBEDDING_MODEL=text-embedding-nomic-embed-text-v1.5
 EMBEDDING_DIM=768
 ```
 
-The default database schema uses `vector(768)` to match `BAAI/bge-base-en-v1.5`.
+The default database schema uses `vector(768)` to match
+`text-embedding-nomic-embed-text-v1.5`.
 
-A faster fallback is:
+Check the live embedding endpoint and returned dimension:
 
-```env
-EMBEDDING_MODEL=BAAI/bge-small-en-v1.5
-EMBEDDING_DIM=384
+```bash
+make embedding-check
 ```
 
-Switching to `bge-small-en-v1.5` requires a schema change to `vector(384)` or a separate
-embedding table/column. Do not mix dimensions in the current `document_embeddings`
-column.
+This calls `POST {LMSTUDIO_BASE_URL}/embeddings` with the configured embedding model and
+compares the returned vector length to `EMBEDDING_DIM`.
 
 Inspect embedding configuration without loading a model:
 
@@ -64,5 +63,46 @@ To intentionally load the configured model:
 PYTHONPATH=src python3 -m garagelens.cli embedding-info --load
 ```
 
-The `--load` path may download weights if the model is not already cached. Normal tests
-and readiness checks do not load or download embedding models.
+For the LM Studio provider, `--load` is a no-op because the model is served by the local
+LM Studio process.
+
+SentenceTransformers remains optional:
+
+```env
+EMBEDDING_PROVIDER=sentence_transformers
+EMBEDDING_MODEL=BAAI/bge-base-en-v1.5
+SENTENCE_TRANSFORMERS_MODEL=BAAI/bge-base-en-v1.5
+EMBEDDING_DIM=768
+```
+
+On this local Apple Silicon setup, SentenceTransformers/PyTorch failed because `torch`
+was installed with x86_64 binaries. LM Studio embeddings avoid that issue and keep the
+stack fully local. Switching to a different dimension, such as `bge-small-en-v1.5` at
+384 dimensions, requires a schema change to `vector(384)` or a separate embedding
+table/column.
+
+## Step 4 Commands
+
+Embed a subset:
+
+```bash
+PYTHONPATH=src python3 -m garagelens.cli embed-documents \
+  --make FORD \
+  --model "BRONCO SPORT" \
+  --model-year 2021 \
+  --limit 300
+```
+
+Retrieve evidence:
+
+```bash
+PYTHONPATH=src python3 -m garagelens.cli retrieve \
+  --make FORD \
+  --model "BRONCO SPORT" \
+  --model-year 2021 \
+  --query "engine stalling and loss of power" \
+  --top-k 10
+```
+
+The retrieval command does not generate an answer. It helps evaluate whether the evidence
+set is right before generation is added.

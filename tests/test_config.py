@@ -41,9 +41,10 @@ def test_settings_include_local_model_defaults(monkeypatch):
     assert settings.lmstudio_base_url == "http://localhost:1234/v1"
     assert settings.lmstudio_model == "google/gemma-4-31b-qat"
     assert settings.lmstudio_api_key == "lm-studio"
-    assert settings.embedding_provider == "sentence_transformers"
-    assert settings.embedding_model == "BAAI/bge-base-en-v1.5"
+    assert settings.embedding_provider == "lmstudio"
+    assert settings.embedding_model == "text-embedding-nomic-embed-text-v1.5"
     assert settings.embedding_dim == 768
+    assert settings.sentence_transformers_model == "BAAI/bge-base-en-v1.5"
 
 
 def test_known_embedding_model_dimension_must_match():

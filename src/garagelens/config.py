@@ -27,9 +27,10 @@ class Settings(BaseSettings):
     lmstudio_base_url: str = "http://localhost:1234/v1"
     lmstudio_model: str = "google/gemma-4-31b-qat"
     lmstudio_api_key: str = "lm-studio"
-    embedding_provider: str = "sentence_transformers"
-    embedding_model: str = "BAAI/bge-base-en-v1.5"
+    embedding_provider: str = "lmstudio"
+    embedding_model: str = "text-embedding-nomic-embed-text-v1.5"
     embedding_dim: int = 768
+    sentence_transformers_model: str = "BAAI/bge-base-en-v1.5"
 
     @field_validator("data_dir", mode="before")
     @classmethod
@@ -54,9 +55,10 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_known_embedding_dimensions(self) -> "Settings":
-        """Guard known BGE model/dimension pairs so pgvector schema stays explicit."""
+        """Guard known model/dimension pairs so pgvector schema stays explicit."""
 
         expected_dims = {
+            "text-embedding-nomic-embed-text-v1.5": 768,
             "BAAI/bge-base-en-v1.5": 768,
             "BAAI/bge-small-en-v1.5": 384,
         }

@@ -28,7 +28,21 @@ from garagelens.data.profile import (
 from garagelens.data.vehicle_filters import build_vehicle_filter
 from garagelens.db.check import format_database_check, run_database_check
 from garagelens.embeddings.local import format_embedding_info, inspect_embedding_configuration
+from garagelens.embeddings.service import format_embedding_check, run_embedding_check
 from garagelens.llm.lmstudio import check_lmstudio, format_lmstudio_health
+from garagelens.rag.embed import (
+    EmbeddingJobOptions,
+    format_embedding_counts,
+    format_embedding_job_summary,
+    get_embedding_counts,
+    run_embedding_job,
+)
+from garagelens.rag.retrieval import (
+    RetrievalFilters,
+    RetrievalQuery,
+    format_retrieval_summary,
+    retrieve_documents,
+)
 
 
 def _cmd_download_data(args: argparse.Namespace) -> int:
@@ -67,6 +81,12 @@ def _cmd_embedding_info(args: argparse.Namespace) -> int:
     return 0 if info.ok else 1
 
 
+def _cmd_embedding_check(_args: argparse.Namespace) -> int:
+    result = run_embedding_check()
+    print(format_embedding_check(result))
+    return 0 if result.ok else 1
+
+
 def _cmd_normalize_data(args: argparse.Namespace) -> int:
     summary = normalize_nhtsa_data(
         project_root=Path("."),
@@ -94,10 +114,32 @@ def _cmd_db_counts(args: argparse.Namespace) -> int:
     return 0
 
 
-def _cmd_retrieve(_args: argparse.Namespace) -> int:
-    print("retrieve is scaffolded but not implemented yet.")
-    print("Next step: add local embeddings and metadata-filtered pgvector retrieval.")
-    return 1
+def _cmd_embed_documents(args: argparse.Namespace) -> int:
+    summary = run_embedding_job(options=_embedding_options_from_args(args))
+    print(format_embedding_job_summary(summary))
+    return 0 if summary.failed_count == 0 else 1
+
+
+def _cmd_embedding_counts(_args: argparse.Namespace) -> int:
+    counts = get_embedding_counts()
+    print(format_embedding_counts(counts))
+    return 0
+
+
+def _cmd_retrieve(args: argparse.Namespace) -> int:
+    summary = retrieve_documents(
+        RetrievalQuery(
+            query=args.query,
+            filters=RetrievalFilters(
+                vehicle_filter=_vehicle_filter_from_args(args),
+                component=args.component,
+                source_type=args.source_type,
+            ),
+            top_k=args.top_k,
+        )
+    )
+    print(format_retrieval_summary(summary))
+    return 0
 
 
 def _cmd_eval(_args: argparse.Namespace) -> int:
@@ -111,6 +153,17 @@ def _vehicle_filter_from_args(args: argparse.Namespace):
         make=getattr(args, "make", None),
         model=getattr(args, "model", None),
         model_year=getattr(args, "model_year", None),
+    )
+
+
+def _embedding_options_from_args(args: argparse.Namespace) -> EmbeddingJobOptions:
+    return EmbeddingJobOptions(
+        vehicle_filter=_vehicle_filter_from_args(args),
+        source_type=args.source_type,
+        component=args.component,
+        limit=args.limit,
+        force=args.force,
+        batch_size=args.batch_size,
     )
 
 
@@ -132,6 +185,16 @@ def _add_subset_options(parser: argparse.ArgumentParser) -> None:
         help="Limit raw rows read from each source file for development/testing.",
     )
     _add_vehicle_filter_options(parser)
+
+
+def _add_rag_filter_options(parser: argparse.ArgumentParser) -> None:
+    _add_vehicle_filter_options(parser)
+    parser.add_argument("--component", help="Filter by normalized component.")
+    parser.add_argument(
+        "--source-type",
+        choices=("complaint", "recall", "manufacturer_communication"),
+        help="Filter by RAG document source type.",
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -171,6 +234,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     embedding_info_parser.set_defaults(handler=_cmd_embedding_info)
 
+    embedding_check_parser = subparsers.add_parser("embedding-check")
+    embedding_check_parser.set_defaults(handler=_cmd_embedding_check)
+
     normalize_parser = subparsers.add_parser("normalize-data")
     _add_subset_options(normalize_parser)
     normalize_parser.set_defaults(handler=_cmd_normalize_data)
@@ -188,9 +254,46 @@ def build_parser() -> argparse.ArgumentParser:
     _add_vehicle_filter_options(db_counts_parser)
     db_counts_parser.set_defaults(handler=_cmd_db_counts)
 
-    for name, handler in {"retrieve": _cmd_retrieve, "eval": _cmd_eval}.items():
-        command_parser = subparsers.add_parser(name)
-        command_parser.set_defaults(handler=handler)
+    embed_parser = subparsers.add_parser("embed-documents")
+    _add_rag_filter_options(embed_parser)
+    embed_parser.add_argument(
+        "--limit",
+        type=int,
+        help="Maximum documents to embed. Defaults to 500 when no filters are supplied.",
+    )
+    embed_parser.add_argument(
+        "--batch-size",
+        type=int,
+        default=16,
+        help="Number of documents per LM Studio embeddings request.",
+    )
+    embed_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Re-embed selected documents for the configured embedding model.",
+    )
+    embed_parser.set_defaults(handler=_cmd_embed_documents)
+
+    embedding_counts_parser = subparsers.add_parser("embedding-counts")
+    embedding_counts_parser.set_defaults(handler=_cmd_embedding_counts)
+
+    retrieve_parser = subparsers.add_parser("retrieve")
+    _add_rag_filter_options(retrieve_parser)
+    retrieve_parser.add_argument(
+        "--query",
+        required=True,
+        help="Query text to retrieve evidence for.",
+    )
+    retrieve_parser.add_argument(
+        "--top-k",
+        type=int,
+        default=10,
+        help="Number of results to return.",
+    )
+    retrieve_parser.set_defaults(handler=_cmd_retrieve)
+
+    eval_parser = subparsers.add_parser("eval")
+    eval_parser.set_defaults(handler=_cmd_eval)
 
     return parser
 
