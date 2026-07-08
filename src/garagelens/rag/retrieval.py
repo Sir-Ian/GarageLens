@@ -49,6 +49,7 @@ class RetrievedDocument:
     component: str | None
     title: str | None
     preview: str
+    evidence_text: str
     rag_document_id: int
 
 
@@ -128,7 +129,8 @@ def retrieve_documents(
                     vehicle=_format_vehicle(row["model_year"], row["make"], row["model"]),
                     component=row["component"],
                     title=row["title"],
-                    preview=_preview(row["search_text"] or row["body"] or ""),
+                    preview=_preview(_evidence_text(row["search_text"], row["body"])),
+                    evidence_text=_evidence_text(row["search_text"], row["body"]),
                     rag_document_id=int(row["rag_document_id"]),
                 )
             )
@@ -252,3 +254,7 @@ def _preview(text_value: str, *, max_chars: int = 260) -> str:
     if len(compact) <= max_chars:
         return compact
     return f"{compact[: max_chars - 3]}..."
+
+
+def _evidence_text(search_text: Any, body: Any) -> str:
+    return str(search_text or body or "")

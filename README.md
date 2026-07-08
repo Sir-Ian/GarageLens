@@ -321,6 +321,43 @@ joined to `rag_documents` using pgvector cosine distance, applies metadata filte
 persists `retrieval_runs` and `retrieval_results`. The point is to inspect retrieval
 quality before asking a local LLM to summarize.
 
+## Step 5: Evidence-Backed Answer Generation
+
+Step 5 generates answers with LM Studio/Gemma from retrieved documents only. The answer
+path always runs retrieval first, passes only those retrieved documents into the prompt,
+separates complaints, recalls, and manufacturer communications, asks Gemma to cite source
+IDs, audits citations against the retrieved source IDs, and persists `answer_runs`.
+Citation keys use the official source identifier, such as an ODI number, recall campaign
+number, or manufacturer communication document ID.
+
+Generate an answer from the local Bronco Sport evidence subset:
+
+```bash
+PYTHONPATH=src python3 -m garagelens.cli answer \
+  --make FORD \
+  --model "BRONCO SPORT" \
+  --model-year 2021 \
+  --query "engine stalling and loss of power" \
+  --top-k 8
+```
+
+Equivalent script and Make target:
+
+```bash
+python scripts/answer_question.py --make FORD --model "BRONCO SPORT" --model-year 2021 --query "engine stalling and loss of power"
+make answer
+```
+
+The generated prompt includes grouped evidence sections:
+
+- owner complaints
+- official recalls
+- manufacturer communications
+
+If a source type has no retrieved evidence, the answer should say so. If the generated
+answer cites a source ID that was not retrieved, the command reports the citation audit
+failure rather than hiding it.
+
 ## Current CLI Commands
 
 After installing the package, the scaffold supports these commands:
@@ -339,6 +376,7 @@ python -m garagelens.cli db-counts
 python -m garagelens.cli embed-documents
 python -m garagelens.cli embedding-counts
 python -m garagelens.cli retrieve
+python -m garagelens.cli answer
 python -m garagelens.cli eval
 ```
 
@@ -358,6 +396,7 @@ make db-counts
 make embed-documents
 make embedding-counts
 make retrieve
+make answer
 make eval
 ```
 
@@ -374,7 +413,5 @@ make db-down
 
 ## Roadmap
 
-- Add evidence-backed answer generation from retrieved documents.
-- Add answer generation using a local model provider.
 - Build an evaluation set for retrieval, grounding, and answer quality.
 - Optionally add a FastAPI backend and lightweight local UI.

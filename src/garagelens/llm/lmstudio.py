@@ -22,6 +22,72 @@ class LMStudioHealth:
     error_message: str | None = None
 
 
+class LMStudioChatError(RuntimeError):
+    """Raised when local LM Studio chat generation fails."""
+
+
+@dataclass(frozen=True)
+class ChatMessage:
+    """OpenAI-compatible chat message."""
+
+    role: str
+    content: str
+
+
+@dataclass
+class LMStudioChatClient:
+    """Minimal OpenAI-compatible chat client for LM Studio."""
+
+    config: LMStudioConfig
+    timeout_seconds: float = 120.0
+    client: httpx.Client | None = None
+
+    def complete(
+        self,
+        messages: tuple[ChatMessage, ...],
+        *,
+        temperature: float = 0.1,
+        max_tokens: int = 900,
+    ) -> str:
+        """Generate a local chat completion."""
+
+        payload = build_chat_completion_payload(
+            model=self.config.model,
+            messages=messages,
+            temperature=temperature,
+            max_tokens=max_tokens,
+        )
+        headers = (
+            {"Authorization": f"Bearer {self.config.api_key}"} if self.config.api_key else None
+        )
+        try:
+            if self.client is None:
+                with httpx.Client(timeout=self.timeout_seconds) as owned_client:
+                    response = owned_client.post(
+                        self.config.chat_completions_url,
+                        json=payload,
+                        headers=headers,
+                    )
+            else:
+                response = self.client.post(
+                    self.config.chat_completions_url,
+                    json=payload,
+                    headers=headers,
+                )
+            response.raise_for_status()
+        except httpx.HTTPStatusError as exc:
+            raise LMStudioChatError(
+                f"LM Studio chat returned HTTP {exc.response.status_code}."
+            ) from exc
+        except httpx.RequestError as exc:
+            raise LMStudioChatError(f"LM Studio chat is unreachable: {exc}") from exc
+
+        try:
+            return parse_chat_completion_response(response.json())
+        except ValueError as exc:
+            raise LMStudioChatError(f"LM Studio chat response was not usable: {exc}") from exc
+
+
 def check_lmstudio(
     settings: Settings | None = None,
     *,
@@ -89,6 +155,43 @@ def format_lmstudio_health(health: LMStudioHealth) -> str:
         lines.append(f"message: {health.error_message or 'unknown error'}")
         lines.append("Next step: start LM Studio local server, then rerun `make llm-check`.")
     return "\n".join(lines)
+
+
+def build_chat_completion_payload(
+    *,
+    model: str,
+    messages: tuple[ChatMessage, ...],
+    temperature: float,
+    max_tokens: int,
+) -> dict[str, Any]:
+    """Build an OpenAI-compatible chat completions payload."""
+
+    return {
+        "model": model,
+        "messages": [{"role": message.role, "content": message.content} for message in messages],
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+    }
+
+
+def parse_chat_completion_response(payload: Any) -> str:
+    """Extract assistant content from an OpenAI-compatible chat response."""
+
+    if not isinstance(payload, dict):
+        raise ValueError("response payload must be an object")
+    choices = payload.get("choices")
+    if not isinstance(choices, list) or not choices:
+        raise ValueError("response payload must contain at least one choice")
+    first_choice = choices[0]
+    if not isinstance(first_choice, dict):
+        raise ValueError("chat choice must be an object")
+    message = first_choice.get("message")
+    if not isinstance(message, dict):
+        raise ValueError("chat choice must contain a message object")
+    content = message.get("content")
+    if not isinstance(content, str) or not content.strip():
+        raise ValueError("chat message content is empty")
+    return content.strip()
 
 
 def _extract_model_ids(payload: Any) -> tuple[str, ...]:

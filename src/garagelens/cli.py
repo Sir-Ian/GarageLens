@@ -30,6 +30,7 @@ from garagelens.db.check import format_database_check, run_database_check
 from garagelens.embeddings.local import format_embedding_info, inspect_embedding_configuration
 from garagelens.embeddings.service import format_embedding_check, run_embedding_check
 from garagelens.llm.lmstudio import check_lmstudio, format_lmstudio_health
+from garagelens.rag.answer import AnswerRequest, format_answer_summary, generate_answer
 from garagelens.rag.embed import (
     EmbeddingJobOptions,
     format_embedding_counts,
@@ -140,6 +141,20 @@ def _cmd_retrieve(args: argparse.Namespace) -> int:
     )
     print(format_retrieval_summary(summary))
     return 0
+
+
+def _cmd_answer(args: argparse.Namespace) -> int:
+    summary = generate_answer(
+        AnswerRequest(
+            query=args.query,
+            vehicle_filter=_vehicle_filter_from_args(args),
+            component=args.component,
+            source_type=args.source_type,
+            top_k=args.top_k,
+        )
+    )
+    print(format_answer_summary(summary))
+    return 0 if summary.citation_audit.ok else 1
 
 
 def _cmd_eval(_args: argparse.Namespace) -> int:
@@ -291,6 +306,21 @@ def build_parser() -> argparse.ArgumentParser:
         help="Number of results to return.",
     )
     retrieve_parser.set_defaults(handler=_cmd_retrieve)
+
+    answer_parser = subparsers.add_parser("answer")
+    _add_rag_filter_options(answer_parser)
+    answer_parser.add_argument(
+        "--query",
+        required=True,
+        help="Question to answer from retrieved evidence.",
+    )
+    answer_parser.add_argument(
+        "--top-k",
+        type=int,
+        default=8,
+        help="Number of retrieved documents to ground the answer.",
+    )
+    answer_parser.set_defaults(handler=_cmd_answer)
 
     eval_parser = subparsers.add_parser("eval")
     eval_parser.set_defaults(handler=_cmd_eval)

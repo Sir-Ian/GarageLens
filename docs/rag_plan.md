@@ -68,6 +68,14 @@ Step 4 adds:
 Generation remains out of scope for Step 4. Retrieval quality should be inspected before
 Gemma is asked to write an answer.
 
+Step 5 adds:
+
+- answer generation through LM Studio/Gemma
+- prompts that include only retrieved `rag_documents`
+- evidence grouping for complaints, recalls, and manufacturer communications
+- source-ID citation instructions and citation auditing
+- persisted `answer_runs` linked to the `retrieval_runs` row used for the answer
+
 ## Document Construction
 
 Each normalized source record should become one or more `rag_documents` with:
@@ -126,6 +134,20 @@ Answers should distinguish evidence types:
 
 The system should avoid unsupported claims. If evidence is thin, the answer should say so
 and show what was searched.
+
+Current Step 5 answer generation follows these guardrails:
+
+- run retrieval first and pass only retrieved documents into the answer prompt
+- label every evidence item with a short official-source citation key such as
+  `[complaint:11414378]`
+- instruct Gemma to cite source IDs for factual claims
+- separate answer sections for owner complaints, official recalls, and manufacturer
+  communications
+- persist `answer_runs` with prompt version, evidence counts, allowed citations, cited
+  sources, unknown citations, and citation audit status
+
+Citation auditing verifies that generated citations point to retrieved source IDs. It is
+not a full semantic faithfulness proof, so human review and evals remain important.
 
 ## Eval Direction
 

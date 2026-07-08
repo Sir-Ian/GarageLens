@@ -1,4 +1,4 @@
-.PHONY: help setup install lint format test db-up db-down db-check download-data inspect-data profile-data llm-check embedding-info embedding-check normalize-data load-subset db-counts embed-documents embedding-counts retrieve eval
+.PHONY: help setup install lint format test db-up db-down db-check download-data inspect-data profile-data llm-check embedding-info embedding-check normalize-data load-subset db-counts embed-documents embedding-counts retrieve answer eval
 
 PYTHON ?= python3
 
@@ -63,6 +63,9 @@ embedding-counts: ## Count embedding coverage by model, vehicle, and source type
 
 retrieve: ## Retrieve evidence for the default Bronco Sport sample query.
 	PYTHONPATH=src $(PYTHON) -m garagelens.cli retrieve --make FORD --model "BRONCO SPORT" --model-year 2021 --query "engine stalling and loss of power" --top-k 10
+
+answer: ## Generate an evidence-backed answer for the default Bronco Sport sample query.
+	PYTHONPATH=src $(PYTHON) -m garagelens.cli answer --make FORD --model "BRONCO SPORT" --model-year 2021 --query "engine stalling and loss of power" --top-k 8
 
 eval: ## Run the placeholder evaluation command.
 	PYTHONPATH=src $(PYTHON) -m garagelens.cli eval

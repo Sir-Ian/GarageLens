@@ -170,6 +170,21 @@ The retrieval command embeds the query locally, joins `document_embeddings` to
 
 Answer generation is intentionally deferred until retrieval quality can be inspected.
 
+## Step 5: Evidence-Backed Answer Generation
+
+Step 5 writes `answer_runs` after a retrieval-backed generation flow. Each answer run is
+linked to the `retrieval_runs` row that produced the evidence:
+
+- `query`: the user question
+- `answer`: the generated local Gemma answer
+- `generation_model`: the configured LM Studio generation model
+- `retrieval_run_id`: the retrieval trace used for grounding
+- `metadata_json`: prompt version, evidence counts, allowed citations, cited sources,
+  unknown citations, citation audit status, and retrieval result count
+
+The answer generator does not query raw tables directly and does not add outside context
+to the prompt. It uses only the retrieved `rag_documents` in the linked retrieval run.
+
 ## Why Postgres + pgvector
 
 GarageLens is a local-first RAG portfolio project. Postgres keeps normalized records,

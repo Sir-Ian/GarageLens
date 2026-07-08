@@ -5,7 +5,7 @@ other paid hosted model APIs for generation or embeddings.
 
 ## Local Generation
 
-Generation is planned through LM Studio's OpenAI-compatible local server.
+Generation uses LM Studio's OpenAI-compatible local server.
 
 Default configuration:
 
@@ -26,6 +26,21 @@ make llm-check
 
 This calls `GET {LMSTUDIO_BASE_URL}/models` and reports connection failures without a
 stack trace. It does not generate answers.
+
+Generate an evidence-backed answer:
+
+```bash
+PYTHONPATH=src python3 -m garagelens.cli answer \
+  --make FORD \
+  --model "BRONCO SPORT" \
+  --model-year 2021 \
+  --query "engine stalling and loss of power" \
+  --top-k 8
+```
+
+The answer command uses local retrieval first, supplies only the retrieved documents to
+Gemma, separates complaints/recalls/manufacturer communications, and persists
+`answer_runs`.
 
 ## Local Embeddings
 
@@ -104,5 +119,5 @@ PYTHONPATH=src python3 -m garagelens.cli retrieve \
   --top-k 10
 ```
 
-The retrieval command does not generate an answer. It helps evaluate whether the evidence
-set is right before generation is added.
+The retrieval command remains useful on its own. It helps evaluate whether the evidence
+set is right before generation is trusted.

@@ -21,6 +21,12 @@ class LMStudioConfig:
 
         return f"{self.base_url.rstrip('/')}/models"
 
+    @property
+    def chat_completions_url(self) -> str:
+        """Return the OpenAI-compatible chat completions endpoint URL."""
+
+        return f"{self.base_url.rstrip('/')}/chat/completions"
+
     @classmethod
     def from_settings(cls, settings: Settings) -> LMStudioConfig:
         """Build LM Studio config from application settings."""

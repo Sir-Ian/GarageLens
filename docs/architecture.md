@@ -77,8 +77,9 @@ matching strategy details.
 
 ### `answer_runs`
 
-One row per generated answer, including question, retrieved context, local model metadata,
-prompt version, answer text, citation references, and guardrail outcomes.
+One row per generated answer, linked to the retrieval run used for grounding. Metadata
+captures the prompt version, evidence counts, allowed citations, cited sources, unknown
+citations, and citation-audit status.
 
 ### `eval_cases`
 
@@ -98,6 +99,6 @@ grounding, answer faithfulness, and manual review fields.
 ## First Implementation Boundary
 
 The initial scaffold defines the project shape, configuration, database connection
-helpers, source inventory, CLI placeholders, and smoke tests. The actual ingestion,
-normalization, embedding, and generation steps should be implemented incrementally with
-visible tests and database migrations.
+helpers, source inventory, CLI placeholders, and smoke tests. Ingestion, normalization,
+embedding, retrieval, and generation are implemented incrementally with visible tests and
+database migrations where schema changes are needed.
