@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from garagelens.data.vehicle_filters import build_vehicle_filter
 from garagelens.rag.retrieval import (
+    NORMAL_RETRIEVAL_STRATEGY,
     RetrievalFilters,
     RetrievalQuery,
     RetrievedDocument,
@@ -71,6 +72,17 @@ def test_default_source_budgets_distribute_top_k_across_source_types():
             top_k=5,
         )
     ) == (("recall", 5),)
+    assert source_budgets_for_request(
+        RetrievalQuery(
+            query="engine",
+            top_k=9,
+            source_strategy=NORMAL_RETRIEVAL_STRATEGY,
+        )
+    ) == (
+        ("complaint", 0),
+        ("recall", 0),
+        ("manufacturer_communication", 0),
+    )
 
 
 def test_retrieval_sql_can_override_source_type_and_budget():
@@ -114,4 +126,18 @@ def test_evidence_mix_reports_retrieved_counts_against_budgets():
     assert format_evidence_mix(evidence_mix) == [
         "- complaint: 1 retrieved (budget 2)",
         "- recall: 0 retrieved (budget 2)",
+    ]
+
+    normal_mix = summarize_evidence_mix(
+        (
+            ("complaint", 0),
+            ("recall", 0),
+        ),
+        (document,),
+        budgeted=False,
+    )
+
+    assert format_evidence_mix(normal_mix) == [
+        "- complaint: 1 retrieved (no reserved budget)",
+        "- recall: 0 retrieved (no reserved budget)",
     ]

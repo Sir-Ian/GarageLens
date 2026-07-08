@@ -20,6 +20,10 @@ from garagelens.embeddings.local import EmbeddingProvider, make_embedding_provid
 from garagelens.rag.embed import validate_embedding_batch
 from garagelens.rag.source_types import RAG_SOURCE_TYPES
 
+SOURCE_AWARE_RETRIEVAL_STRATEGY = "source_aware"
+NORMAL_RETRIEVAL_STRATEGY = "normal"
+RETRIEVAL_STRATEGIES = (SOURCE_AWARE_RETRIEVAL_STRATEGY, NORMAL_RETRIEVAL_STRATEGY)
+
 
 @dataclass(frozen=True)
 class RetrievalFilters:
@@ -37,6 +41,7 @@ class RetrievalQuery:
     query: str
     filters: RetrievalFilters = RetrievalFilters()
     top_k: int = 8
+    source_strategy: str = SOURCE_AWARE_RETRIEVAL_STRATEGY
 
 
 @dataclass(frozen=True)
@@ -63,6 +68,7 @@ class SourceBudgetSummary:
     source_type: str
     requested_count: int
     retrieved_count: int
+    budgeted: bool = True
 
 
 @dataclass(frozen=True)
@@ -73,6 +79,7 @@ class RetrievalSummary:
     query: str
     embedding_model: str
     top_k: int
+    source_strategy: str
     evidence_mix: tuple[SourceBudgetSummary, ...]
     results: tuple[RetrievedDocument, ...]
     runtime_seconds: float
@@ -96,6 +103,7 @@ def retrieve_documents(
     validate_embedding_batch(vectors, expected_count=1, dimension=config.dimension)
     query_vector = vectors[0]
     source_budgets = source_budgets_for_request(request)
+    retrieval_strategy = validate_retrieval_strategy(request.source_strategy)
 
     with session_scope(session_factory) as session:
         retrieval_run = RetrievalRun(
@@ -109,58 +117,61 @@ def retrieve_documents(
             metadata_json={
                 "source_type": request.filters.source_type,
                 "source_budgets": dict(source_budgets),
-                "retrieval_strategy": "source_aware_budget",
+                "retrieval_strategy": retrieval_strategy,
             },
         )
         session.add(retrieval_run)
         session.flush()
 
         results: list[RetrievedDocument] = []
-        for source_type, source_budget in source_budgets:
-            if source_budget <= 0:
-                continue
+        if retrieval_strategy == NORMAL_RETRIEVAL_STRATEGY:
             sql, params = build_retrieval_sql(
                 request,
                 embedding_model=config.model,
                 query_vector=query_vector,
-                source_type_override=source_type,
-                top_k_override=source_budget,
             )
             rows = session.execute(text(sql), params).mappings().all()
-            for source_rank, row in enumerate(rows, start=1):
+            source_ranks: Counter[str] = Counter()
+            for row in rows:
+                source_type = str(row["source_type"])
+                source_ranks[source_type] += 1
                 rank = len(results) + 1
-                distance = float(row["distance"])
-                session.add(
-                    DbRetrievalResult(
-                        retrieval_run_id=retrieval_run.id,
-                        rag_document_id=int(row["rag_document_id"]),
-                        rank=rank,
-                        score=distance,
-                        source_type=str(row["source_type"]),
-                        metadata_json={
-                            "source_id": row["source_id"],
-                            "distance": distance,
-                            "embedding_model": config.model,
-                            "source_rank": source_rank,
-                            "source_budget": source_budget,
-                        },
-                    )
-                )
                 results.append(
-                    RetrievedDocument(
+                    _persist_and_build_result(
+                        session=session,
+                        retrieval_run_id=int(retrieval_run.id),
+                        row=row,
                         rank=rank,
-                        source_rank=source_rank,
-                        distance=distance,
-                        source_type=str(row["source_type"]),
-                        source_id=str(row["source_id"]),
-                        vehicle=_format_vehicle(row["model_year"], row["make"], row["model"]),
-                        component=row["component"],
-                        title=row["title"],
-                        preview=_preview(_evidence_text(row["search_text"], row["body"])),
-                        evidence_text=_evidence_text(row["search_text"], row["body"]),
-                        rag_document_id=int(row["rag_document_id"]),
+                        source_rank=source_ranks[source_type],
+                        source_budget=None,
+                        embedding_model=config.model,
                     )
                 )
+        else:
+            for source_type, source_budget in source_budgets:
+                if source_budget <= 0:
+                    continue
+                sql, params = build_retrieval_sql(
+                    request,
+                    embedding_model=config.model,
+                    query_vector=query_vector,
+                    source_type_override=source_type,
+                    top_k_override=source_budget,
+                )
+                rows = session.execute(text(sql), params).mappings().all()
+                for source_rank, row in enumerate(rows, start=1):
+                    rank = len(results) + 1
+                    results.append(
+                        _persist_and_build_result(
+                            session=session,
+                            retrieval_run_id=int(retrieval_run.id),
+                            row=row,
+                            rank=rank,
+                            source_rank=source_rank,
+                            source_budget=source_budget,
+                            embedding_model=config.model,
+                        )
+                    )
 
         retrieval_run_id = int(retrieval_run.id)
 
@@ -169,7 +180,12 @@ def retrieve_documents(
         query=request.query,
         embedding_model=config.model,
         top_k=request.top_k,
-        evidence_mix=summarize_evidence_mix(source_budgets, tuple(results)),
+        source_strategy=retrieval_strategy,
+        evidence_mix=summarize_evidence_mix(
+            source_budgets,
+            tuple(results),
+            budgeted=retrieval_strategy == SOURCE_AWARE_RETRIEVAL_STRATEGY,
+        ),
         results=tuple(results),
         runtime_seconds=time.monotonic() - started_at,
     )
@@ -233,9 +249,71 @@ def build_retrieval_sql(
     return sql, params
 
 
+def _persist_and_build_result(
+    *,
+    session: Session,
+    retrieval_run_id: int,
+    row: Any,
+    rank: int,
+    source_rank: int,
+    source_budget: int | None,
+    embedding_model: str,
+) -> RetrievedDocument:
+    """Persist one retrieval result row and return its typed summary."""
+
+    distance = float(row["distance"])
+    metadata_json = {
+        "source_id": row["source_id"],
+        "distance": distance,
+        "embedding_model": embedding_model,
+        "source_rank": source_rank,
+    }
+    if source_budget is not None:
+        metadata_json["source_budget"] = source_budget
+    session.add(
+        DbRetrievalResult(
+            retrieval_run_id=retrieval_run_id,
+            rag_document_id=int(row["rag_document_id"]),
+            rank=rank,
+            score=distance,
+            source_type=str(row["source_type"]),
+            metadata_json=metadata_json,
+        )
+    )
+    return RetrievedDocument(
+        rank=rank,
+        source_rank=source_rank,
+        distance=distance,
+        source_type=str(row["source_type"]),
+        source_id=str(row["source_id"]),
+        vehicle=_format_vehicle(row["model_year"], row["make"], row["model"]),
+        component=row["component"],
+        title=row["title"],
+        preview=_preview(_evidence_text(row["search_text"], row["body"])),
+        evidence_text=_evidence_text(row["search_text"], row["body"]),
+        rag_document_id=int(row["rag_document_id"]),
+    )
+
+
+def validate_retrieval_strategy(source_strategy: str) -> str:
+    """Validate and normalize a retrieval strategy name."""
+
+    normalized = source_strategy.strip().lower().replace("-", "_")
+    if normalized not in RETRIEVAL_STRATEGIES:
+        raise ValueError(
+            f"Unknown retrieval strategy {source_strategy!r}. "
+            f"Expected one of: {', '.join(RETRIEVAL_STRATEGIES)}."
+        )
+    return normalized
+
+
 def source_budgets_for_request(request: RetrievalQuery) -> tuple[tuple[str, int], ...]:
     """Return per-source retrieval budgets for a request."""
 
+    if validate_retrieval_strategy(request.source_strategy) == NORMAL_RETRIEVAL_STRATEGY:
+        if request.filters.source_type:
+            return ((request.filters.source_type, 0),)
+        return tuple((source_type, 0) for source_type in RAG_SOURCE_TYPES)
     if request.filters.source_type:
         return ((request.filters.source_type, max(0, request.top_k)),)
     return default_source_budgets(request.top_k)
@@ -258,6 +336,8 @@ def default_source_budgets(top_k: int) -> tuple[tuple[str, int], ...]:
 def summarize_evidence_mix(
     source_budgets: tuple[tuple[str, int], ...],
     results: tuple[RetrievedDocument, ...],
+    *,
+    budgeted: bool = True,
 ) -> tuple[SourceBudgetSummary, ...]:
     """Count retrieved evidence against the requested source budgets."""
 
@@ -267,6 +347,7 @@ def summarize_evidence_mix(
             source_type=source_type,
             requested_count=requested_count,
             retrieved_count=counts.get(source_type, 0),
+            budgeted=budgeted,
         )
         for source_type, requested_count in source_budgets
     )
@@ -286,6 +367,7 @@ def format_retrieval_summary(summary: RetrievalSummary) -> str:
         f"retrieval_run_id: {summary.retrieval_run_id}",
         f"query: {summary.query}",
         f"embedding_model: {summary.embedding_model}",
+        f"retrieval_strategy: {summary.source_strategy}",
         f"top_k: {summary.top_k}",
         f"runtime_seconds: {summary.runtime_seconds:.2f}",
         "evidence_mix:",
@@ -318,12 +400,18 @@ def format_evidence_mix(evidence_mix: tuple[SourceBudgetSummary, ...]) -> list[s
     if not evidence_mix:
         return ["- none"]
     return [
-        (
-            f"- {row.source_type}: {row.retrieved_count} retrieved "
-            f"(budget {row.requested_count})"
-        )
+        _format_evidence_mix_row(row)
         for row in evidence_mix
     ]
+
+
+def _format_evidence_mix_row(row: SourceBudgetSummary) -> str:
+    if not row.budgeted:
+        return f"- {row.source_type}: {row.retrieved_count} retrieved (no reserved budget)"
+    return (
+        f"- {row.source_type}: {row.retrieved_count} retrieved "
+        f"(budget {row.requested_count})"
+    )
 
 
 def _format_vehicle(model_year: Any, make: Any, model: Any) -> str:

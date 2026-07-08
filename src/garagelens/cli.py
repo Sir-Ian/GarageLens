@@ -27,8 +27,10 @@ from garagelens.data.profile import (
 )
 from garagelens.data.vehicle_filters import build_vehicle_filter
 from garagelens.db.check import format_database_check, run_database_check
+from garagelens.demo import format_demo_workflow, run_demo_workflow
 from garagelens.embeddings.local import format_embedding_info, inspect_embedding_configuration
 from garagelens.embeddings.service import format_embedding_check, run_embedding_check
+from garagelens.evals.answer import format_answer_eval_summary, run_answer_eval
 from garagelens.evals.retrieval import (
     format_retrieval_source_coverage_eval,
     run_retrieval_source_coverage_eval,
@@ -43,16 +45,17 @@ from garagelens.rag.embed import (
     run_embedding_job,
 )
 from garagelens.rag.retrieval import (
+    SOURCE_AWARE_RETRIEVAL_STRATEGY,
     RetrievalFilters,
     RetrievalQuery,
     format_retrieval_summary,
     retrieve_documents,
+    validate_retrieval_strategy,
 )
 
 DEMO_VEHICLE_MAKE = "FORD"
 DEMO_VEHICLE_MODEL = "BRONCO SPORT"
 DEMO_VEHICLE_MODEL_YEAR = 2021
-DEMO_RETRIEVAL_EVAL_CASE_ID = "used_car_bronco_sport_2021"
 
 
 def _cmd_download_data(args: argparse.Namespace) -> int:
@@ -166,6 +169,7 @@ def _cmd_retrieve(args: argparse.Namespace) -> int:
                 source_type=args.source_type,
             ),
             top_k=args.top_k,
+            source_strategy=_retrieval_strategy_from_args(args),
         )
     )
     print(format_retrieval_summary(summary))
@@ -180,6 +184,7 @@ def _cmd_answer(args: argparse.Namespace) -> int:
             component=args.component,
             source_type=args.source_type,
             top_k=args.top_k,
+            source_strategy=_retrieval_strategy_from_args(args),
         )
     )
     print(format_answer_summary(summary))
@@ -193,8 +198,20 @@ def _cmd_eval_retrieval(args: argparse.Namespace) -> int:
     return 0 if summary.ok else 1
 
 
+def _cmd_eval_answer(args: argparse.Namespace) -> int:
+    summary = run_answer_eval(top_k=args.top_k)
+    print(format_answer_eval_summary(summary))
+    return 0 if summary.ok else 1
+
+
 def _cmd_eval(args: argparse.Namespace) -> int:
     return _cmd_eval_retrieval(args)
+
+
+def _cmd_demo(_args: argparse.Namespace) -> int:
+    summary = run_demo_workflow()
+    print(format_demo_workflow(summary))
+    return 0 if summary.ok else 1
 
 
 def _eval_case_ids_from_args(args: argparse.Namespace) -> tuple[str, ...]:
@@ -202,7 +219,13 @@ def _eval_case_ids_from_args(args: argparse.Namespace) -> tuple[str, ...]:
         return ()
     if args.case_id:
         return tuple(args.case_id)
-    return (DEMO_RETRIEVAL_EVAL_CASE_ID,)
+    return ()
+
+
+def _retrieval_strategy_from_args(args: argparse.Namespace) -> str:
+    return validate_retrieval_strategy(
+        getattr(args, "retrieval_mode", SOURCE_AWARE_RETRIEVAL_STRATEGY)
+    )
 
 
 def _vehicle_filter_from_args(args: argparse.Namespace):
@@ -361,6 +384,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=10,
         help="Number of results to return.",
     )
+    _add_retrieval_mode_option(retrieve_parser)
     retrieve_parser.set_defaults(handler=_cmd_retrieve)
 
     answer_parser = subparsers.add_parser("answer")
@@ -376,6 +400,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=8,
         help="Number of retrieved documents to ground the answer.",
     )
+    _add_retrieval_mode_option(answer_parser)
     answer_parser.set_defaults(handler=_cmd_answer)
 
     eval_parser = subparsers.add_parser("eval")
@@ -386,7 +411,28 @@ def build_parser() -> argparse.ArgumentParser:
     _add_eval_retrieval_options(eval_retrieval_parser)
     eval_retrieval_parser.set_defaults(handler=_cmd_eval_retrieval)
 
+    eval_answer_parser = subparsers.add_parser("eval-answer")
+    eval_answer_parser.add_argument(
+        "--top-k",
+        type=int,
+        default=9,
+        help="Total retrieval budget to distribute across source types.",
+    )
+    eval_answer_parser.set_defaults(handler=_cmd_eval_answer)
+
+    demo_parser = subparsers.add_parser("demo")
+    demo_parser.set_defaults(handler=_cmd_demo)
+
     return parser
+
+
+def _add_retrieval_mode_option(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--retrieval-mode",
+        choices=("source-aware", "normal"),
+        default="source-aware",
+        help="Use source-aware budgets or one normal global nearest-neighbor pool.",
+    )
 
 
 def _add_eval_retrieval_options(parser: argparse.ArgumentParser) -> None:
@@ -404,7 +450,7 @@ def _add_eval_retrieval_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--all-cases",
         action="store_true",
-        help="Run every seed retrieval eval case.",
+        help="Run every seed retrieval eval case. This is the default when no case is selected.",
     )
 
 

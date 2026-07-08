@@ -23,6 +23,7 @@ from garagelens.rag.prompts import (
     ANSWER_USER_TEMPLATE,
 )
 from garagelens.rag.retrieval import (
+    SOURCE_AWARE_RETRIEVAL_STRATEGY,
     RetrievalFilters,
     RetrievalQuery,
     RetrievedDocument,
@@ -57,6 +58,7 @@ class AnswerRequest:
     component: str | None = None
     source_type: str | None = None
     top_k: int = 8
+    source_strategy: str = SOURCE_AWARE_RETRIEVAL_STRATEGY
     max_evidence_chars_per_document: int = 1200
 
 
@@ -112,6 +114,7 @@ def generate_answer(
                 source_type=request.source_type,
             ),
             top_k=request.top_k,
+            source_strategy=request.source_strategy,
         ),
         settings=selected_settings,
         provider=embedding_provider,

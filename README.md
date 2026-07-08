@@ -62,7 +62,8 @@ The project is organized as a staged RAG pipeline:
 
 See [docs/architecture.md](docs/architecture.md), [docs/rag_plan.md](docs/rag_plan.md),
 [docs/database.md](docs/database.md), [docs/local_models.md](docs/local_models.md), and
-[docs/eval_plan.md](docs/eval_plan.md).
+[docs/eval_plan.md](docs/eval_plan.md). The runnable local demo workflow is in
+[docs/demo.md](docs/demo.md).
 
 ## Setup
 
@@ -382,6 +383,13 @@ PYTHONPATH=src python3 -m garagelens.cli eval-retrieval --top-k 9
 make eval-retrieval
 ```
 
+Run the answer eval or the full local demo workflow:
+
+```bash
+make eval-answer
+make demo
+```
+
 ## Current CLI Commands
 
 After installing the package, the scaffold supports these commands:
@@ -404,6 +412,8 @@ python -m garagelens.cli retrieve
 python -m garagelens.cli answer
 python -m garagelens.cli eval
 python -m garagelens.cli eval-retrieval
+python -m garagelens.cli eval-answer
+python -m garagelens.cli demo
 ```
 
 Equivalent Make targets are also available:
@@ -428,6 +438,8 @@ make answer
 make balanced-answer
 make eval
 make eval-retrieval
+make eval-answer
+make demo
 ```
 
 ## Development Commands

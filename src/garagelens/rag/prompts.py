@@ -1,6 +1,6 @@
 """Prompt templates for local evidence-backed answer generation."""
 
-ANSWER_PROMPT_VERSION = "step5-evidence-v1"
+ANSWER_PROMPT_VERSION = "step6-evidence-sections-v1"
 
 ANSWER_SYSTEM_PROMPT = """You answer vehicle safety questions using only the retrieved evidence
 supplied by GarageLens.
@@ -21,12 +21,12 @@ ANSWER_USER_TEMPLATE = """Question:
 Retrieved evidence:
 {evidence}
 
-Write a concise grounded answer with these sections:
-- Short answer
-- Owner complaints
-- Official recalls
-- Manufacturer communications
-- Evidence limits
+Write a concise grounded answer with exactly these section headings:
+## Short answer
+## Owner complaints
+## Official recalls
+## Manufacturer communications
+## Evidence limits
 
 Keep the answer under 350 words.
 Use only the retrieved evidence above and cite source IDs in square brackets.

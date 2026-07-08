@@ -1,4 +1,4 @@
-.PHONY: help setup install lint format test db-up db-down db-check download-data inspect-data profile-data llm-check embedding-info embedding-check normalize-data load-subset db-counts embed-documents embed-demo-vehicle demo-vehicle-embedding embedding-counts retrieve balanced-retrieval answer balanced-answer eval eval-retrieval
+.PHONY: help setup install lint format test db-up db-down db-check download-data inspect-data profile-data llm-check embedding-info embedding-check normalize-data load-subset db-counts embed-documents embed-demo-vehicle demo-vehicle-embedding embedding-counts retrieve balanced-retrieval answer balanced-answer eval eval-retrieval eval-answer demo
 
 PYTHON ?= python3
 
@@ -81,5 +81,11 @@ balanced-answer: ## Answer the demo query with source-aware retrieval evidence.
 eval: ## Run the default retrieval source-coverage eval.
 	PYTHONPATH=src $(PYTHON) -m garagelens.cli eval
 
-eval-retrieval: ## Run the demo retrieval source-coverage eval.
+eval-retrieval: ## Run the retrieval source-coverage eval pack.
 	PYTHONPATH=src $(PYTHON) -m garagelens.cli eval-retrieval --top-k 9
+
+eval-answer: ## Run deterministic checks against a generated balanced answer.
+	PYTHONPATH=src $(PYTHON) -m garagelens.cli eval-answer --top-k 9
+
+demo: ## Run the full local Bronco Sport demo workflow.
+	PYTHONPATH=src $(PYTHON) -m garagelens.cli demo
