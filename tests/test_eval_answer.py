@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from garagelens.evals.answer import evaluate_answer_summary, format_answer_eval_summary
 from garagelens.rag.answer import AnswerSummary, CitationAudit
-from garagelens.rag.retrieval import SourceBudgetSummary
+from garagelens.rag.retrieval import RetrievedDocument, SourceBudgetSummary
 
 
 def _answer_summary(answer: str) -> AnswerSummary:
@@ -21,6 +21,21 @@ def _answer_summary(answer: str) -> AnswerSummary:
             SourceBudgetSummary("complaint", 3, 3),
             SourceBudgetSummary("recall", 3, 3),
             SourceBudgetSummary("manufacturer_communication", 3, 3),
+        ),
+        evidence_documents=(
+            RetrievedDocument(
+                rank=1,
+                source_rank=1,
+                distance=0.1,
+                source_type="complaint",
+                source_id="1",
+                vehicle="2021 FORD BRONCO SPORT",
+                component="ENGINE",
+                title="Complaint",
+                preview="owner complaint",
+                evidence_text="owner complaint",
+                rag_document_id=1,
+            ),
         ),
         citation_audit=CitationAudit(
             allowed_citations=("complaint:1",),

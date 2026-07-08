@@ -89,6 +89,7 @@ class AnswerSummary:
     generation_model: str
     evidence_counts: dict[str, int]
     evidence_mix: tuple[SourceBudgetSummary, ...]
+    evidence_documents: tuple[RetrievedDocument, ...]
     citation_audit: CitationAudit
     runtime_seconds: float
 
@@ -181,6 +182,7 @@ def generate_answer(
         generation_model=selected_settings.lmstudio_model,
         evidence_counts=evidence_counts,
         evidence_mix=retrieval_summary.evidence_mix,
+        evidence_documents=retrieval_summary.results,
         citation_audit=citation_audit,
         runtime_seconds=time.monotonic() - started_at,
     )

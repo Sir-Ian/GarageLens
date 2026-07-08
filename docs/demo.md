@@ -165,3 +165,11 @@ normal_retrieved: complaint=5, recall=0, manufacturer_communication=4
 That is the practical reason GarageLens reserves retrieval budget for complaints,
 official recalls, and manufacturer communications before asking Gemma to write an
 answer.
+
+## Portfolio UI Screenshots
+
+The local React/Vite UI is documented with desktop and mobile captures:
+
+![GarageLens desktop UI](screenshots/garagelens-ui-desktop.png)
+
+![GarageLens mobile UI](screenshots/garagelens-ui-mobile.png)

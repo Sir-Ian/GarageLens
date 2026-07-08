@@ -1,4 +1,4 @@
-.PHONY: help setup install lint format test db-up db-down db-check download-data inspect-data profile-data llm-check embedding-info embedding-check normalize-data load-subset db-counts embed-documents embed-demo-vehicle demo-vehicle-embedding embedding-counts retrieve balanced-retrieval answer balanced-answer eval eval-retrieval eval-answer demo
+.PHONY: help setup install lint format test db-up db-down db-check download-data inspect-data profile-data llm-check embedding-info embedding-check normalize-data load-subset db-counts embed-documents embed-demo-vehicle demo-vehicle-embedding embedding-counts retrieve balanced-retrieval answer balanced-answer eval eval-retrieval eval-answer demo api frontend-install frontend-dev frontend-build
 
 PYTHON ?= python3
 
@@ -89,3 +89,15 @@ eval-answer: ## Run deterministic checks against a generated balanced answer.
 
 demo: ## Run the full local Bronco Sport demo workflow.
 	PYTHONPATH=src $(PYTHON) -m garagelens.cli demo
+
+api: ## Run the local FastAPI backend for the portfolio UI.
+	PYTHONPATH=src $(PYTHON) -m garagelens.api
+
+frontend-install: ## Install frontend dependencies.
+	npm --prefix frontend install
+
+frontend-dev: ## Run the local Vite frontend.
+	npm --prefix frontend run dev
+
+frontend-build: ## Build the local Vite frontend.
+	npm --prefix frontend run build

@@ -390,6 +390,55 @@ make eval-answer
 make demo
 ```
 
+## Portfolio Demo UI
+
+GarageLens also includes a small local web demo:
+
+- FastAPI backend: `POST /api/ask`
+- React/Vite frontend in `frontend/`
+- local LM Studio chat and embeddings
+- local Postgres/pgvector retrieval
+
+Start the local services:
+
+```bash
+make db-up
+make db-check
+make llm-check
+make embedding-check
+```
+
+For the validated three-source demo path, make sure the Bronco Sport documents are
+embedded:
+
+```bash
+make embed-demo-vehicle
+```
+
+Run the backend and frontend in two terminals:
+
+```bash
+make api
+make frontend-dev
+```
+
+Then open `http://127.0.0.1:5173`.
+
+The UI includes:
+
+- year, make, model, and question fields
+- a balanced retrieval toggle
+- a `2021 KIA Stinger GT` preset
+- a validated `2021 Ford Bronco Sport` sample
+- grounded answer text
+- evidence mix counts
+- citation/source IDs
+- evidence grouped by complaints, recalls, and manufacturer communications
+
+The current controlled local dataset is already embedded for the Bronco Sport sample. The
+Kia Stinger GT preset is present for demo exploration, but it may show the no-evidence
+state unless matching local NHTSA rows have been normalized, loaded, and embedded.
+
 ## Current CLI Commands
 
 After installing the package, the scaffold supports these commands:
@@ -440,6 +489,10 @@ make eval
 make eval-retrieval
 make eval-answer
 make demo
+make api
+make frontend-install
+make frontend-dev
+make frontend-build
 ```
 
 ## Development Commands
