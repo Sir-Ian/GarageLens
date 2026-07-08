@@ -44,6 +44,18 @@ Step 2 adds:
 - LM Studio configuration and readiness checks
 - SentenceTransformers/BGE embedding configuration without a full embedding job
 
+Step 3 adds:
+
+- streaming raw readers for NHTSA ZIP files without permanent extraction
+- normalized complaints, recalls, and manufacturer communication records
+- a safe default vehicle allowlist for local development
+- JSONL artifacts under `data/processed/`
+- Postgres loading for `complaints`, `recalls`, `manufacturer_communications`, and
+  `rag_documents`
+- `db-counts` with optional vehicle filters
+
+Embeddings and generation remain out of scope for Step 3.
+
 ## Document Construction
 
 Each normalized source record should become one or more `rag_documents` with:
@@ -57,6 +69,18 @@ Each normalized source record should become one or more `rag_documents` with:
 - body and `search_text` optimized for retrieval
 
 The unified document layer is the main contract between ingestion and retrieval.
+
+Current Step 3 document shaping:
+
+- Complaint title: `Complaint: {year} {make} {model} {component}`
+- Recall title: `Recall: {year} {make} {model} {component} campaign {campaign}`
+- Manufacturer communication title:
+  `Manufacturer Communication: {year} {make} {model} {component}`
+- `search_text` starts with a clear source type and repeats exact metadata fields before
+  the prose summary sections.
+
+This keeps semantic retrieval useful later while preserving structured metadata for exact
+SQL filters.
 
 ## Retrieval Strategy
 

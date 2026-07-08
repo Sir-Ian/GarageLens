@@ -1,4 +1,4 @@
-.PHONY: help setup install lint format test db-up db-down db-check download-data inspect-data profile-data llm-check embedding-info normalize-data retrieve eval
+.PHONY: help setup install lint format test db-up db-down db-check download-data inspect-data profile-data llm-check embedding-info normalize-data load-subset db-counts retrieve eval
 
 PYTHON ?= python3
 
@@ -43,8 +43,14 @@ llm-check: ## Check LM Studio local API readiness.
 embedding-info: ## Print local embedding configuration without loading by default.
 	PYTHONPATH=src $(PYTHON) -m garagelens.cli embedding-info
 
-normalize-data: ## Run the placeholder normalization command.
+normalize-data: ## Normalize the default local NHTSA subset into JSONL artifacts.
 	PYTHONPATH=src $(PYTHON) -m garagelens.cli normalize-data
+
+load-subset: ## Load normalized subset artifacts into local Postgres.
+	PYTHONPATH=src $(PYTHON) -m garagelens.cli load-subset
+
+db-counts: ## Count normalized source tables and unified RAG documents.
+	PYTHONPATH=src $(PYTHON) -m garagelens.cli db-counts
 
 retrieve: ## Run the placeholder retrieval command.
 	PYTHONPATH=src $(PYTHON) -m garagelens.cli retrieve

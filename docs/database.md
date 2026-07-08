@@ -80,6 +80,51 @@ embedding-to-document joins. A vector ANN index is intentionally deferred until 
 embeddings exist and the project can choose the right index type and parameters from
 observed data volume.
 
+## Step 3: Normalize and Load a Local Subset
+
+The Step 3 load path uses the existing schema and keeps the first database load small and
+auditable. Normalize raw rows first:
+
+```bash
+make normalize-data
+```
+
+This writes:
+
+```text
+data/processed/complaints_subset.jsonl
+data/processed/recalls_subset.jsonl
+data/processed/manufacturer_communications_subset.jsonl
+```
+
+Then load the artifacts:
+
+```bash
+make load-subset
+make db-counts
+```
+
+Filtered counts are available:
+
+```bash
+PYTHONPATH=src python3 -m garagelens.cli db-counts --make FORD --model "BRONCO SPORT" --model-year 2021
+```
+
+By default, `normalize-data` and `load-subset` use the local development allowlist. Pass
+`--full` only when intentionally processing all artifact records or all raw source rows.
+
+Practical stable keys:
+
+- complaints: ODI number plus make, model, model year, and component
+- recalls: campaign number, or record ID fallback, plus make, model, model year, and
+  component
+- manufacturer communications: document ID, or NHTSA ID fallback, plus make, model,
+  model year, and component
+- RAG documents: source type, source ID, make, model, model year, and component
+
+Complaint ODI numbers can repeat for multiple components, so the loader does not treat
+ODI number alone as unique.
+
 ## Why Postgres + pgvector
 
 GarageLens is a local-first RAG portfolio project. Postgres keeps normalized records,

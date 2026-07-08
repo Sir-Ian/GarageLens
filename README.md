@@ -182,6 +182,82 @@ PYTHONPATH=src python3 -m garagelens.cli embedding-info --load
 generate answers. `embedding-info` does not load or download the BGE model unless
 `--load` is provided.
 
+## Step 3: Normalize and Load a Local Subset
+
+Step 3 proves the local ingestion path before embeddings. It streams raw NHTSA ZIP
+members, normalizes complaints, recalls, and manufacturer communications, writes small
+debuggable JSONL artifacts, loads them into Postgres, and creates unified
+`rag_documents`.
+
+The default is intentionally controlled: unless `--full` is provided, records are limited
+to this local development allowlist:
+
+```text
+2021 FORD BRONCO SPORT
+2017 FORD FOCUS
+2021 TESLA MODEL Y
+2018 BMW X3
+2018 AUDI Q5
+2022 TOYOTA RAV4
+2020 HONDA CR-V
+2019 JEEP WRANGLER
+2020 HYUNDAI PALISADE
+2020 CHEVROLET SILVERADO
+```
+
+Normalize the subset into local artifacts:
+
+```bash
+make normalize-data
+PYTHONPATH=src python3 -m garagelens.cli normalize-data
+python scripts/normalize_nhtsa_data.py
+```
+
+Useful filter options:
+
+```bash
+PYTHONPATH=src python3 -m garagelens.cli normalize-data --limit-per-source 10000
+PYTHONPATH=src python3 -m garagelens.cli normalize-data --make FORD --model "BRONCO SPORT" --model-year 2021
+PYTHONPATH=src python3 -m garagelens.cli normalize-data --full
+```
+
+Artifacts are written to:
+
+```text
+data/processed/complaints_subset.jsonl
+data/processed/recalls_subset.jsonl
+data/processed/manufacturer_communications_subset.jsonl
+```
+
+After Postgres is reachable and migrations are applied, load the artifacts and inspect
+counts:
+
+```bash
+make load-subset
+make db-counts
+PYTHONPATH=src python3 -m garagelens.cli db-counts --make FORD --model "BRONCO SPORT" --model-year 2021
+python scripts/load_nhtsa_subset.py
+```
+
+`normalize-data` and `load-subset` print rows scanned, matched, skipped, warnings, and
+runtime. `load-subset` also prints inserted, updated, and upserted counts.
+
+Each normalized record becomes one source-aware `rag_documents` row. Search text keeps
+structured metadata for exact filtering, such as source type, vehicle, component, dates,
+campaign number, risk flags, and the source summary. Embeddings are intentionally not
+implemented in Step 3.
+
+Known issues for this stage:
+
+- the recalls flat file can have variable columns across old and current rows
+- manufacturer communication CSV and TSV records can overlap
+- TSB rows can repeat across products and components
+- model normalization and deduplication are future work
+- complaint `ODINO` can repeat across components, so the practical stable key includes
+  ODI number, vehicle, and component
+- embeddings are not implemented yet because the local PyTorch architecture issue is
+  handled in the next step
+
 ## Current CLI Commands
 
 After installing the package, the scaffold supports these commands:
@@ -194,6 +270,8 @@ python -m garagelens.cli db-check
 python -m garagelens.cli llm-check
 python -m garagelens.cli embedding-info
 python -m garagelens.cli normalize-data
+python -m garagelens.cli load-subset
+python -m garagelens.cli db-counts
 python -m garagelens.cli retrieve
 python -m garagelens.cli eval
 ```
@@ -208,6 +286,8 @@ make db-check
 make llm-check
 make embedding-info
 make normalize-data
+make load-subset
+make db-counts
 make retrieve
 make eval
 ```
@@ -225,9 +305,7 @@ make db-down
 
 ## Roadmap
 
-- Normalize and load limited complaints, recalls, and manufacturer communications.
-- Add parsers for complaints, recalls, and manufacturer communications.
-- Create document builders with citation-ready metadata.
+- Harden normalization on larger local subsets.
 - Add local embedding adapters and pgvector storage.
 - Implement retrieval runs and result logging.
 - Add answer generation using a local model provider.
