@@ -22,6 +22,7 @@ def _document(
 ) -> RetrievedDocument:
     return RetrievedDocument(
         rank=rank,
+        source_rank=rank,
         distance=0.42,
         source_type=source_type,
         source_id=source_id,

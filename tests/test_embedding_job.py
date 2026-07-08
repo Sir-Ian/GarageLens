@@ -55,6 +55,25 @@ def test_embedding_query_skips_existing_embeddings_unless_forced():
     assert "EXISTS" not in forced_sql
 
 
+def test_embedding_query_uses_source_balanced_order_without_source_filter():
+    balanced_sql = str(
+        build_embedding_document_query(
+            EmbeddingJobOptions(limit=9),
+            embedding_model="text-embedding-nomic-embed-text-v1.5",
+        )
+    ).lower()
+    source_filtered_sql = str(
+        build_embedding_document_query(
+            EmbeddingJobOptions(source_type="complaint", limit=9),
+            embedding_model="text-embedding-nomic-embed-text-v1.5",
+        )
+    ).lower()
+
+    assert "row_number() over" in balanced_sql
+    assert "partition by rag_documents.source_type" in balanced_sql
+    assert "row_number() over" not in source_filtered_sql
+
+
 def test_embedding_batch_validation_catches_count_and_dimension_mismatches():
     validate_embedding_batch([[1.0, 2.0]], expected_count=1, dimension=2)
 

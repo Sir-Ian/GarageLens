@@ -29,6 +29,10 @@ from garagelens.data.vehicle_filters import build_vehicle_filter
 from garagelens.db.check import format_database_check, run_database_check
 from garagelens.embeddings.local import format_embedding_info, inspect_embedding_configuration
 from garagelens.embeddings.service import format_embedding_check, run_embedding_check
+from garagelens.evals.retrieval import (
+    format_retrieval_source_coverage_eval,
+    run_retrieval_source_coverage_eval,
+)
 from garagelens.llm.lmstudio import check_lmstudio, format_lmstudio_health
 from garagelens.rag.answer import AnswerRequest, format_answer_summary, generate_answer
 from garagelens.rag.embed import (
@@ -44,6 +48,11 @@ from garagelens.rag.retrieval import (
     format_retrieval_summary,
     retrieve_documents,
 )
+
+DEMO_VEHICLE_MAKE = "FORD"
+DEMO_VEHICLE_MODEL = "BRONCO SPORT"
+DEMO_VEHICLE_MODEL_YEAR = 2021
+DEMO_RETRIEVAL_EVAL_CASE_ID = "used_car_bronco_sport_2021"
 
 
 def _cmd_download_data(args: argparse.Namespace) -> int:
@@ -121,6 +130,26 @@ def _cmd_embed_documents(args: argparse.Namespace) -> int:
     return 0 if summary.failed_count == 0 else 1
 
 
+def _cmd_embed_demo_vehicle(args: argparse.Namespace) -> int:
+    summary = run_embedding_job(
+        options=EmbeddingJobOptions(
+            vehicle_filter=build_vehicle_filter(
+                make=DEMO_VEHICLE_MAKE,
+                model=DEMO_VEHICLE_MODEL,
+                model_year=DEMO_VEHICLE_MODEL_YEAR,
+            ),
+            force=args.force,
+            batch_size=args.batch_size,
+        )
+    )
+    print(
+        f"Demo vehicle embedding: "
+        f"{DEMO_VEHICLE_MODEL_YEAR} {DEMO_VEHICLE_MAKE} {DEMO_VEHICLE_MODEL}"
+    )
+    print(format_embedding_job_summary(summary))
+    return 0 if summary.failed_count == 0 else 1
+
+
 def _cmd_embedding_counts(_args: argparse.Namespace) -> int:
     counts = get_embedding_counts()
     print(format_embedding_counts(counts))
@@ -157,10 +186,23 @@ def _cmd_answer(args: argparse.Namespace) -> int:
     return 0 if summary.citation_audit.ok else 1
 
 
-def _cmd_eval(_args: argparse.Namespace) -> int:
-    print("eval is scaffolded but not implemented yet.")
-    print("Next step: persist eval cases and compare retrieval or answer runs.")
-    return 1
+def _cmd_eval_retrieval(args: argparse.Namespace) -> int:
+    case_ids = _eval_case_ids_from_args(args)
+    summary = run_retrieval_source_coverage_eval(top_k=args.top_k, case_ids=case_ids)
+    print(format_retrieval_source_coverage_eval(summary))
+    return 0 if summary.ok else 1
+
+
+def _cmd_eval(args: argparse.Namespace) -> int:
+    return _cmd_eval_retrieval(args)
+
+
+def _eval_case_ids_from_args(args: argparse.Namespace) -> tuple[str, ...]:
+    if args.all_cases:
+        return ()
+    if args.case_id:
+        return tuple(args.case_id)
+    return (DEMO_RETRIEVAL_EVAL_CASE_ID,)
 
 
 def _vehicle_filter_from_args(args: argparse.Namespace):
@@ -289,6 +331,20 @@ def build_parser() -> argparse.ArgumentParser:
     )
     embed_parser.set_defaults(handler=_cmd_embed_documents)
 
+    embed_demo_parser = subparsers.add_parser("embed-demo-vehicle")
+    embed_demo_parser.add_argument(
+        "--batch-size",
+        type=int,
+        default=16,
+        help="Number of documents per LM Studio embeddings request.",
+    )
+    embed_demo_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Re-embed all demo-vehicle documents for the configured embedding model.",
+    )
+    embed_demo_parser.set_defaults(handler=_cmd_embed_demo_vehicle)
+
     embedding_counts_parser = subparsers.add_parser("embedding-counts")
     embedding_counts_parser.set_defaults(handler=_cmd_embedding_counts)
 
@@ -323,9 +379,33 @@ def build_parser() -> argparse.ArgumentParser:
     answer_parser.set_defaults(handler=_cmd_answer)
 
     eval_parser = subparsers.add_parser("eval")
+    _add_eval_retrieval_options(eval_parser)
     eval_parser.set_defaults(handler=_cmd_eval)
 
+    eval_retrieval_parser = subparsers.add_parser("eval-retrieval")
+    _add_eval_retrieval_options(eval_retrieval_parser)
+    eval_retrieval_parser.set_defaults(handler=_cmd_eval_retrieval)
+
     return parser
+
+
+def _add_eval_retrieval_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--top-k",
+        type=int,
+        default=9,
+        help="Total retrieval budget to distribute across source types.",
+    )
+    parser.add_argument(
+        "--case-id",
+        action="append",
+        help="Run one eval case by case_id. Defaults to the demo Bronco Sport case.",
+    )
+    parser.add_argument(
+        "--all-cases",
+        action="store_true",
+        help="Run every seed retrieval eval case.",
+    )
 
 
 def main(argv: Sequence[str] | None = None) -> int:

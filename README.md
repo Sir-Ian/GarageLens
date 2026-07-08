@@ -294,9 +294,18 @@ PYTHONPATH=src python3 -m garagelens.cli embed-documents \
   --limit 300
 ```
 
+Embed every currently loaded RAG document for the demo 2021 Ford Bronco Sport:
+
+```bash
+PYTHONPATH=src python3 -m garagelens.cli embed-demo-vehicle
+make embed-demo-vehicle
+```
+
 Without filters, `embed-documents` defaults to a safe 500-document limit. It skips
 documents that already have an embedding for the configured model unless `--force` is
-provided.
+provided. When a run is not filtered to one source type, document selection is ordered
+across complaints, recalls, and manufacturer communications before the limit is applied.
+That keeps bounded jobs from being filled entirely by whichever source has the most rows.
 
 Inspect coverage:
 
@@ -304,6 +313,9 @@ Inspect coverage:
 make embedding-counts
 PYTHONPATH=src python3 -m garagelens.cli embedding-counts
 ```
+
+The coverage report includes totals by model, by vehicle, by source type, and by
+vehicle/source-type pair.
 
 Retrieve evidence without generating an answer:
 
@@ -319,7 +331,9 @@ PYTHONPATH=src python3 -m garagelens.cli retrieve \
 Retrieval embeds the query with the same local model, searches `document_embeddings`
 joined to `rag_documents` using pgvector cosine distance, applies metadata filters, and
 persists `retrieval_runs` and `retrieval_results`. The point is to inspect retrieval
-quality before asking a local LLM to summarize.
+quality before asking a local LLM to summarize. Without `--source-type`, retrieval
+distributes `--top-k` across complaints, recalls, and manufacturer communications so
+official sources are not drowned out by complaint volume.
 
 ## Step 5: Evidence-Backed Answer Generation
 
@@ -358,6 +372,16 @@ If a source type has no retrieved evidence, the answer should say so. If the gen
 answer cites a source ID that was not retrieved, the command reports the citation audit
 failure rather than hiding it.
 
+The answer command also prints an `evidence_mix` block showing how many documents were
+retrieved from each source type against the requested source budget.
+
+Run the demo retrieval source-coverage eval:
+
+```bash
+PYTHONPATH=src python3 -m garagelens.cli eval-retrieval --top-k 9
+make eval-retrieval
+```
+
 ## Current CLI Commands
 
 After installing the package, the scaffold supports these commands:
@@ -374,10 +398,12 @@ python -m garagelens.cli normalize-data
 python -m garagelens.cli load-subset
 python -m garagelens.cli db-counts
 python -m garagelens.cli embed-documents
+python -m garagelens.cli embed-demo-vehicle
 python -m garagelens.cli embedding-counts
 python -m garagelens.cli retrieve
 python -m garagelens.cli answer
 python -m garagelens.cli eval
+python -m garagelens.cli eval-retrieval
 ```
 
 Equivalent Make targets are also available:
@@ -394,10 +420,14 @@ make normalize-data
 make load-subset
 make db-counts
 make embed-documents
+make embed-demo-vehicle
 make embedding-counts
 make retrieve
+make balanced-retrieval
 make answer
+make balanced-answer
 make eval
+make eval-retrieval
 ```
 
 ## Development Commands

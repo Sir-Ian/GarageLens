@@ -26,14 +26,12 @@ from garagelens.rag.retrieval import (
     RetrievalFilters,
     RetrievalQuery,
     RetrievedDocument,
+    SourceBudgetSummary,
+    format_evidence_mix,
     retrieve_documents,
 )
+from garagelens.rag.source_types import RAG_SOURCE_TYPES, SOURCE_TYPE_LABELS
 
-SOURCE_TYPE_LABELS = {
-    "complaint": "Owner complaints",
-    "recall": "Official recalls",
-    "manufacturer_communication": "Manufacturer communications",
-}
 CITATION_PATTERN = re.compile(r"\[([a-z_]+:[^\]]+)\]")
 
 
@@ -88,6 +86,7 @@ class AnswerSummary:
     answer: str
     generation_model: str
     evidence_counts: dict[str, int]
+    evidence_mix: tuple[SourceBudgetSummary, ...]
     citation_audit: CitationAudit
     runtime_seconds: float
 
@@ -149,6 +148,14 @@ def generate_answer(
         "unknown_citations": list(citation_audit.unknown_citations),
         "citation_audit_ok": citation_audit.ok,
         "retrieval_result_count": len(retrieval_summary.results),
+        "evidence_mix": [
+            {
+                "source_type": row.source_type,
+                "budget": row.requested_count,
+                "retrieved": row.retrieved_count,
+            }
+            for row in retrieval_summary.evidence_mix
+        ],
     }
 
     with session_scope(session_factory) as session:
@@ -170,6 +177,7 @@ def generate_answer(
         answer=answer,
         generation_model=selected_settings.lmstudio_model,
         evidence_counts=evidence_counts,
+        evidence_mix=retrieval_summary.evidence_mix,
         citation_audit=citation_audit,
         runtime_seconds=time.monotonic() - started_at,
     )
@@ -199,7 +207,7 @@ def build_evidence_text(
         grouped[document.source_type].append(document)
 
     sections: list[str] = []
-    for source_type in ("complaint", "recall", "manufacturer_communication"):
+    for source_type in RAG_SOURCE_TYPES:
         label = SOURCE_TYPE_LABELS[source_type]
         sections.append(f"## {label}")
         source_documents = grouped.get(source_type, [])
@@ -273,7 +281,7 @@ def count_evidence_by_source_type(documents: tuple[RetrievedDocument, ...]) -> d
     """Count retrieved evidence by source type."""
 
     counts = Counter(document.source_type for document in documents)
-    return {source_type: counts.get(source_type, 0) for source_type in SOURCE_TYPE_LABELS}
+    return {source_type: counts.get(source_type, 0) for source_type in RAG_SOURCE_TYPES}
 
 
 def truncate_evidence(text: str, *, max_chars: int) -> str:
@@ -294,8 +302,10 @@ def format_answer_summary(summary: AnswerSummary) -> str:
         f"retrieval_run_id: {summary.retrieval_run_id}",
         f"generation_model: {summary.generation_model}",
         f"runtime_seconds: {summary.runtime_seconds:.2f}",
-        "evidence_counts:",
+        "evidence_mix:",
     ]
+    lines.extend(format_evidence_mix(summary.evidence_mix))
+    lines.extend(["", "evidence_counts:"])
     lines.extend(
         f"- {source_type}: {count}" for source_type, count in summary.evidence_counts.items()
     )

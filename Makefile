@@ -1,4 +1,4 @@
-.PHONY: help setup install lint format test db-up db-down db-check download-data inspect-data profile-data llm-check embedding-info embedding-check normalize-data load-subset db-counts embed-documents embedding-counts retrieve answer eval
+.PHONY: help setup install lint format test db-up db-down db-check download-data inspect-data profile-data llm-check embedding-info embedding-check normalize-data load-subset db-counts embed-documents embed-demo-vehicle demo-vehicle-embedding embedding-counts retrieve balanced-retrieval answer balanced-answer eval eval-retrieval
 
 PYTHON ?= python3
 
@@ -58,14 +58,28 @@ db-counts: ## Count normalized source tables and unified RAG documents.
 embed-documents: ## Embed a safe default batch of RAG documents.
 	PYTHONPATH=src $(PYTHON) -m garagelens.cli embed-documents
 
+embed-demo-vehicle: ## Embed all 2021 Ford Bronco Sport RAG documents.
+	PYTHONPATH=src $(PYTHON) -m garagelens.cli embed-demo-vehicle
+
+demo-vehicle-embedding: embed-demo-vehicle ## Alias for the demo vehicle embedding run.
+
 embedding-counts: ## Count embedding coverage by model, vehicle, and source type.
 	PYTHONPATH=src $(PYTHON) -m garagelens.cli embedding-counts
 
 retrieve: ## Retrieve evidence for the default Bronco Sport sample query.
 	PYTHONPATH=src $(PYTHON) -m garagelens.cli retrieve --make FORD --model "BRONCO SPORT" --model-year 2021 --query "engine stalling and loss of power" --top-k 10
 
+balanced-retrieval: ## Retrieve the demo query with source-aware budgets.
+	PYTHONPATH=src $(PYTHON) -m garagelens.cli retrieve --make FORD --model "BRONCO SPORT" --model-year 2021 --query "engine stalling and loss of power" --top-k 9
+
 answer: ## Generate an evidence-backed answer for the default Bronco Sport sample query.
 	PYTHONPATH=src $(PYTHON) -m garagelens.cli answer --make FORD --model "BRONCO SPORT" --model-year 2021 --query "engine stalling and loss of power" --top-k 8
 
-eval: ## Run the placeholder evaluation command.
+balanced-answer: ## Answer the demo query with source-aware retrieval evidence.
+	PYTHONPATH=src $(PYTHON) -m garagelens.cli answer --make FORD --model "BRONCO SPORT" --model-year 2021 --query "engine stalling and loss of power" --top-k 9
+
+eval: ## Run the default retrieval source-coverage eval.
 	PYTHONPATH=src $(PYTHON) -m garagelens.cli eval
+
+eval-retrieval: ## Run the demo retrieval source-coverage eval.
+	PYTHONPATH=src $(PYTHON) -m garagelens.cli eval-retrieval --top-k 9

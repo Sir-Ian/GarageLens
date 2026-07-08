@@ -74,6 +74,7 @@ class EmbeddingCounts:
     by_model: tuple[EmbeddingModelCount, ...]
     by_vehicle: tuple[EmbeddingCoverageRow, ...]
     by_source_type: tuple[EmbeddingCoverageRow, ...]
+    by_vehicle_source_type: tuple[EmbeddingCoverageRow, ...]
 
 
 def run_embedding_job(
@@ -158,7 +159,7 @@ def build_embedding_document_query(
 ) -> Select[tuple[RagDocument]]:
     """Build the SQLAlchemy selection query for an embedding job."""
 
-    statement = select(RagDocument).order_by(RagDocument.id)
+    statement = select(RagDocument)
     statement = apply_document_filters(statement, options)
     if not options.force:
         existing_embedding = (
@@ -170,9 +171,25 @@ def build_embedding_document_query(
         statement = statement.where(~existing_embedding)
 
     limit = effective_embedding_limit(options)
+    statement = statement.order_by(*embedding_order_columns(options))
     if limit is not None:
         statement = statement.limit(limit)
     return statement
+
+
+def embedding_order_columns(options: EmbeddingJobOptions) -> tuple[Any, ...]:
+    """Return source-balanced ordering for embedding selection."""
+
+    if options.source_type:
+        return (RagDocument.id,)
+    return (
+        func.row_number().over(
+            partition_by=RagDocument.source_type,
+            order_by=RagDocument.id,
+        ),
+        RagDocument.source_type,
+        RagDocument.id,
+    )
 
 
 def count_matching_documents(
@@ -318,6 +335,36 @@ def get_embedding_counts(
                 .order_by(RagDocument.source_type)
             )
         )
+        by_vehicle_source_type = tuple(
+            EmbeddingCoverageRow(
+                label=f"{_vehicle_label(model_year, make, model)} / {source_type}",
+                rag_documents=int(total),
+                embedded_documents=int(embedded),
+            )
+            for make, model, model_year, source_type, total, embedded in session.execute(
+                select(
+                    RagDocument.make,
+                    RagDocument.model,
+                    RagDocument.model_year,
+                    RagDocument.source_type,
+                    func.count(distinct(RagDocument.id)),
+                    func.count(distinct(DocumentEmbedding.rag_document_id)),
+                )
+                .outerjoin(DocumentEmbedding, DocumentEmbedding.rag_document_id == RagDocument.id)
+                .group_by(
+                    RagDocument.make,
+                    RagDocument.model,
+                    RagDocument.model_year,
+                    RagDocument.source_type,
+                )
+                .order_by(
+                    RagDocument.make,
+                    RagDocument.model,
+                    RagDocument.model_year,
+                    RagDocument.source_type,
+                )
+            )
+        )
 
     return EmbeddingCounts(
         rag_documents_total=rag_total,
@@ -325,6 +372,7 @@ def get_embedding_counts(
         by_model=by_model,
         by_vehicle=by_vehicle,
         by_source_type=by_source_type,
+        by_vehicle_source_type=by_vehicle_source_type,
     )
 
 
@@ -366,6 +414,8 @@ def format_embedding_counts(counts: EmbeddingCounts, *, max_coverage_rows: int =
     lines.extend(_format_coverage_rows(counts.by_vehicle, max_rows=max_coverage_rows))
     lines.extend(["", "coverage by source_type:"])
     lines.extend(_format_coverage_rows(counts.by_source_type, max_rows=max_coverage_rows))
+    lines.extend(["", "coverage by make/model/year/source_type:"])
+    lines.extend(_format_coverage_rows(counts.by_vehicle_source_type, max_rows=max_coverage_rows))
     return "\n".join(lines)
 
 
