@@ -7,6 +7,23 @@ The project is designed as a portfolio-quality engineering case study: ingestion
 normalization, metadata modeling, retrieval, evidence grounding, and evaluation all live
 in one inspectable local stack.
 
+## Current Status
+
+GarageLens now has an end-to-end local demo path:
+
+- download, inspect, and profile official NHTSA source files
+- normalize a controlled vehicle subset into complaints, recalls, and manufacturer
+  communications
+- load normalized records into Postgres with pgvector and build unified `rag_documents`
+- embed documents locally through LM Studio or a SentenceTransformers fallback
+- retrieve balanced evidence across source types
+- generate citation-audited answers from retrieved documents only
+- run retrieval and answer evals
+- serve a FastAPI backend and React/Vite portfolio demo UI
+
+The default workflow stays intentionally small and local-first so the stack can be
+reproduced, inspected, and extended without paid APIs or hosted vector databases.
+
 ## Why This Exists
 
 Vehicle safety data is public, useful, and messy in exactly the ways that make RAG
@@ -30,11 +47,12 @@ on hosted LLM APIs, paid data providers, or managed vector databases.
 GarageLens should run on a developer laptop. Public HTTP calls are allowed for downloading
 official NHTSA data, but the core app should avoid paid APIs and hosted services.
 
-Planned local components:
+Implemented local components:
 
 - Postgres with pgvector for structured records and embedding storage
 - Python ingestion, normalization, and document-building pipelines
-- Local embeddings with SentenceTransformers/BGE
+- Local embeddings through LM Studio, with SentenceTransformers/BGE as an optional
+  fallback
 - Local generation through LM Studio's OpenAI-compatible server
 - Reproducible retrieval and answer evaluation harnesses
 
@@ -48,7 +66,7 @@ The initial source plan focuses on official NHTSA data:
 
 See [docs/data_sources.md](docs/data_sources.md) for the detailed source inventory.
 
-## Planned Architecture
+## Architecture
 
 The project is organized as a staged RAG pipeline:
 
@@ -248,7 +266,7 @@ structured metadata for exact filtering, such as source type, vehicle, component
 campaign number, risk flags, and the source summary. Embeddings are intentionally not
 implemented in Step 3.
 
-Known issues for this stage:
+Known data issues for this stage:
 
 - the recalls flat file can have variable columns across old and current rows
 - manufacturer communication CSV and TSV records can overlap
@@ -256,8 +274,6 @@ Known issues for this stage:
 - model normalization and deduplication are future work
 - complaint `ODINO` can repeat across components, so the practical stable key includes
   ODI number, vehicle, and component
-- embeddings are not implemented yet because the local PyTorch architecture issue is
-  handled in the next step
 
 ## Step 4: Local Embeddings and Retrieval
 
@@ -508,5 +524,6 @@ make db-down
 
 ## Roadmap
 
-- Build an evaluation set for retrieval, grounding, and answer quality.
-- Optionally add a FastAPI backend and lightweight local UI.
+- Broaden the fixture/evaluation set beyond the current controlled demo vehicles.
+- Improve model normalization and cross-source deduplication.
+- Add more UI affordances for inspecting saved retrieval and answer runs.
